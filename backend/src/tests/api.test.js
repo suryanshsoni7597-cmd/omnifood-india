@@ -1,234 +1,187 @@
 const request = require('supertest');
-const mongoose = require('mongoose');
-const app = require('../app');
-const { User, Meal, Category, Cart } = require('../models');
-const bcrypt = require('bcryptjs');
+const { start, stop, api, login, DEMO, getApp } = require('./helpers');
 
-let userToken, adminToken, mealId, userId;
+let meals;
+let customer;
+let newcomer;
+let staff;
+let admin;
 
 beforeAll(async () => {
-  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/omnifood_test';
-  await mongoose.connect(uri);
-  await User.deleteMany({});
-  await Meal.deleteMany({});
-  await Category.deleteMany({});
-  await Cart.deleteMany({});
+  await start();
+  customer = await login(...DEMO.customer);
+  staff = await login(...DEMO.staff);
+  admin = await login(...DEMO.admin);
+  const reg = await api('post', '/auth/register', { body: { name: 'New Customer', email: 'fresh@test.in', password: 'Testing123' } });
+  newcomer = reg.body.data.accessToken;
+  meals = (await api('get', '/meals?limit=9&sort=rating_desc')).body.data.meals;
+}, 120000);
+afterAll(stop);
 
-  const pass = await bcrypt.hash('Test@123', 12);
-  const adminPass = await bcrypt.hash('Admin@123', 12);
-
-  const user = await User.create({ name: 'Test User', email: 'test@test.com', password: pass });
-  const admin = await User.create({ name: 'Admin', email: 'admin@test.com', password: adminPass, role: 'admin' });
-  userId = user._id;
-
-  const cat = await Category.create({ name: 'TestCat', slug: 'testcat' });
-  const meal = await Meal.create({
-    name: 'Test Meal', description: 'A test meal desc', price: 299, emoji: '🥗',
-    category: cat._id, calories: 400, isAvailable: true, rating: 4.5, reviewCount: 10,
+describe('Meals', () => {
+  it('lists meals with pagination', async () => {
+    const res = await api('get', '/meals?limit=9');
+    expect(res.body.data.meals).toHaveLength(9);
+    expect(res.body.data.pages).toBe(2);
   });
-  mealId = meal._id;
 
-  // Login both
-  const uRes = await request(app).post('/api/auth/login').send({ email: 'test@test.com', password: 'Test@123' });
-  userToken = uRes.body.data?.token;
+  it('searches by name', async () => {
+    const res = await api('get', '/meals?search=paneer');
+    expect(res.body.data.meals.some((m) => /Paneer/.test(m.name))).toBe(true);
+  });
 
-  const aRes = await request(app).post('/api/auth/login').send({ email: 'admin@test.com', password: 'Admin@123' });
-  adminToken = aRes.body.data?.token;
+  it('returns a meal with related meals and reviews', async () => {
+    const res = await api('get', `/meals/${meals[0]._id}`);
+    expect(res.body.data.meal).toBeDefined();
+    expect(Array.isArray(res.body.data.related)).toBe(true);
+    const reviews = await api('get', `/meals/${meals[0]._id}/reviews`);
+    expect(Array.isArray(reviews.body.data.reviews)).toBe(true);
+  });
+
+  it('lists the 6 categories', async () => {
+    const res = await api('get', '/meals/categories');
+    expect(res.body.data.categories).toHaveLength(6);
+  });
+
+  it('rejects an invalid id with 400', async () => {
+    expect((await api('get', '/meals/notanid')).status).toBe(400);
+  });
+
+  it('keeps the legacy /api path working', async () => {
+    expect((await request(getApp()).get('/api/meals')).status).toBe(200);
+  });
 });
 
-afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
+describe('Pricing and coupons', () => {
+  const items = () => [{ mealId: meals[0]._id, quantity: 2 }, { mealId: meals[1]._id, quantity: 1 }];
+
+  it('quotes subtotal, GST, delivery and total on the server', async () => {
+    const res = await api('post', '/orders/quote', { token: customer, body: { items: items() } });
+    const q = res.body.data.quote;
+    expect(q.total).toBeGreaterThan(0);
+    expect(q.total).toBeCloseTo(q.subtotal - q.discount + q.tax + q.deliveryFee, 2);
+  });
+
+  it('gives WELCOME50 to a first-time customer only', async () => {
+    const fresh = await api('post', '/orders/quote', { token: newcomer, body: { items: items(), couponCode: 'WELCOME50' } });
+    expect(fresh.body.data.quote.discount).toBeGreaterThan(0);
+    const returning = await api('post', '/orders/quote', { token: customer, body: { items: items(), couponCode: 'WELCOME50' } });
+    expect(returning.status).toBe(400);
+  });
+
+  it('refuses an expired coupon', async () => {
+    const res = await api('post', '/orders/quote', { token: customer, body: { items: items(), couponCode: 'MONSOON25' } });
+    expect(res.status).toBe(400);
+  });
+
+  it('validates FLAT100', async () => {
+    const res = await api('post', '/coupons/validate', { token: customer, body: { code: 'FLAT100', subtotal: 900 } });
+    expect(res.body.data.discount).toBe(100);
+  });
 });
 
-// ── AUTH ──────────────────────────────────────────────────
-describe('Auth API', () => {
-  it('POST /register — creates user', async () => {
-    const res = await request(app).post('/api/auth/register').send({
-      name: 'New User', email: 'new@test.com', password: 'Test@123',
+describe('Order lifecycle', () => {
+  let order;
+
+  it('creates an order and ignores prices sent by the browser', async () => {
+    const addresses = await api('get', '/users/me/addresses', { token: customer });
+    const addressId = addresses.body.data.addresses[0]._id;
+    const res = await api('post', '/orders', {
+      token: customer,
+      body: { items: [{ mealId: meals[0]._id, quantity: 1, price: 1 }], addressId, paymentMethod: 'razorpay', total: 1 },
     });
-    expect(res.statusCode).toBe(201);
-    expect(res.body.data.token).toBeDefined();
+    expect(res.status).toBe(201);
+    expect(res.body.data.order.total).toBeGreaterThan(100);
+    order = res.body.data.order;
   });
 
-  it('POST /register — rejects duplicate email', async () => {
-    const res = await request(app).post('/api/auth/register').send({
-      name: 'Dup', email: 'test@test.com', password: 'Test@123',
-    });
-    expect(res.statusCode).toBe(400);
+  it('confirms the order through demo payment', async () => {
+    expect((await api('get', '/payments/config')).body.data.demoMode).toBe(true);
+    expect((await api('post', '/payments/create-order', { token: customer, body: { orderId: order._id } })).status).toBe(200);
+    const res = await api('post', '/payments/demo-pay', { token: customer, body: { orderId: order._id } });
+    expect(res.body.data.order.status).toBe('confirmed');
+    expect(res.body.data.order.paymentStatus).toBe('paid');
   });
 
-  it('POST /login — returns token', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'test@test.com', password: 'Test@123' });
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.token).toBeDefined();
+  it('shows the order and its timeline only to its owner', async () => {
+    const mine = await api('get', `/orders/${order._id}`, { token: customer });
+    expect(mine.body.data.order.statusHistory.length).toBeGreaterThanOrEqual(2);
+    expect((await api('get', `/orders/${order._id}`, { token: newcomer })).status).toBe(404);
   });
 
-  it('POST /login — rejects wrong password', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: 'test@test.com', password: 'wrong' });
-    expect(res.statusCode).toBe(401);
+  it('lets only staff move the order, one legal step at a time', async () => {
+    expect((await api('put', `/orders/${order._id}/status`, { token: customer, body: { status: 'preparing' } })).status).toBe(403);
+    expect((await api('put', `/orders/${order._id}/status`, { token: staff, body: { status: 'delivered' } })).status).toBe(400);
+    for (const status of ['preparing', 'delivering', 'delivered']) {
+      const res = await api('put', `/orders/${order._id}/status`, { token: staff, body: { status } });
+      expect(res.body.data.order.status).toBe(status);
+    }
   });
 
-  it('GET /me — returns current user', async () => {
-    const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${userToken}`);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.user.email).toBe('test@test.com');
+  it('does not allow cancelling a delivered order', async () => {
+    expect((await api('post', `/orders/${order._id}/cancel`, { token: customer })).status).toBe(400);
   });
 
-  it('GET /me — rejects without token', async () => {
-    const res = await request(app).get('/api/auth/me');
-    expect(res.statusCode).toBe(401);
-  });
-
-  it('POST /forgot-password — responds 200 for any email', async () => {
-    const res = await request(app).post('/api/auth/forgot-password').send({ email: 'anyone@test.com' });
-    expect(res.statusCode).toBe(200);
-  });
-});
-
-// ── MEALS ──────────────────────────────────────────────────
-describe('Meals API', () => {
-  it('GET /meals — returns meals list', async () => {
-    const res = await request(app).get('/api/meals');
-    expect(res.statusCode).toBe(200);
-    expect(Array.isArray(res.body.data.meals)).toBe(true);
-    expect(res.body.data.meals.length).toBeGreaterThan(0);
-  });
-
-  it('GET /meals — supports pagination', async () => {
-    const res = await request(app).get('/api/meals?page=1&limit=5');
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.page).toBe(1);
-  });
-
-  it('GET /meals/:id — returns single meal', async () => {
-    const res = await request(app).get(`/api/meals/${mealId}`);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.meal.name).toBe('Test Meal');
-  });
-
-  it('GET /meals/:id — 404 for invalid id', async () => {
-    const res = await request(app).get('/api/meals/000000000000000000000000');
-    expect(res.statusCode).toBe(404);
-  });
-
-  it('POST /meals — admin can create meal', async () => {
-    const res = await request(app).post('/api/meals')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ name: 'Admin Meal', description: 'Created by admin', price: 15.99, emoji: '🍕', isAvailable: true });
-    expect(res.statusCode).toBe(201);
-  });
-
-  it('POST /meals — user cannot create meal', async () => {
-    const res = await request(app).post('/api/meals')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({ name: 'User Meal', description: 'Should fail', price: 9.99, emoji: '🥗' });
-    expect(res.statusCode).toBe(403);
-  });
-
-  it('GET /meals/categories — returns categories', async () => {
-    const res = await request(app).get('/api/meals/categories');
-    expect(res.statusCode).toBe(200);
-    expect(Array.isArray(res.body.data.categories)).toBe(true);
+  it('notifies the customer and asks for reviews', async () => {
+    const notes = await api('get', '/notifications', { token: customer });
+    expect(notes.body.data.notifications.length).toBeGreaterThan(0);
+    expect(typeof notes.body.data.unread).toBe('number');
+    const pending = await api('get', '/reviews/pending', { token: customer });
+    expect(Array.isArray(pending.body.data.meals)).toBe(true);
   });
 });
 
-// ── CART ──────────────────────────────────────────────────
-describe('Cart API', () => {
-  it('GET /cart — requires auth', async () => {
-    const res = await request(app).get('/api/cart');
-    expect(res.statusCode).toBe(401);
+describe('Subscriptions', () => {
+  let sub;
+
+  it('returns the weekly meal plan', async () => {
+    const res = await api('get', '/subscriptions/me', { token: customer });
+    sub = res.body.data.subscription;
+    expect(sub.weeklyPlan).toHaveLength(7);
   });
 
-  it('GET /cart — returns empty cart for new user', async () => {
-    const res = await request(app).get('/api/cart').set('Authorization', `Bearer ${userToken}`);
-    expect(res.statusCode).toBe(200);
+  it('skips a day', async () => {
+    const res = await api('post', `/subscriptions/${sub._id}/skip`, { token: customer, body: { date: sub.weeklyPlan[2].date, skipped: true } });
+    expect(res.status).toBe(200);
   });
 
-  it('POST /cart/add — adds item', async () => {
-    const res = await request(app).post('/api/cart/add')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({ mealId: mealId.toString(), quantity: 2 });
-    expect(res.statusCode).toBe(200);
-  });
-
-  it('PUT /cart/update — updates quantity', async () => {
-    const res = await request(app).put('/api/cart/update')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({ mealId: mealId.toString(), quantity: 3 });
-    expect(res.statusCode).toBe(200);
-  });
-
-  it('DELETE /cart/remove/:id — removes item', async () => {
-    const res = await request(app).delete(`/api/cart/remove/${mealId}`)
-      .set('Authorization', `Bearer ${userToken}`);
-    expect(res.statusCode).toBe(200);
+  it('swaps a meal and rejects a duplicate on the same day', async () => {
+    const day = sub.weeklyPlan[3];
+    const onDay = day.meals.map((m) => String(m._id || m));
+    const fresh = meals.find((m) => !onDay.includes(String(m._id)));
+    const swap = await api('post', `/subscriptions/${sub._id}/swap`, { token: customer, body: { date: day.date, fromMealId: onDay[0], toMealId: fresh._id } });
+    expect(swap.status).toBe(200);
+    if (onDay[1]) {
+      const dup = await api('post', `/subscriptions/${sub._id}/swap`, { token: customer, body: { date: day.date, fromMealId: String(fresh._id), toMealId: onDay[1] } });
+      expect(dup.status).toBe(400);
+    }
   });
 });
 
-// ── ORDERS ──────────────────────────────────────────────────
-describe('Orders API', () => {
-  let orderId;
-
-  it('POST /orders — creates order', async () => {
-    const res = await request(app).post('/api/orders')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({
-        items: [{ meal: mealId, name: 'Test Meal', emoji: '🥗', quantity: 2, price: 299 }],
-        subtotal: 25.98, tax: 2.08, deliveryFee: 49, total: 33.05,
-        deliveryAddress: { street: '123 Main St', city: 'NYC', state: 'NY', zip: '10001', country: 'US' },
-      });
-    expect(res.statusCode).toBe(201);
-    orderId = res.body.data.order._id;
+describe('Admin', () => {
+  it('shows dashboard stats to admins only', async () => {
+    expect((await api('get', '/admin/dashboard', { token: staff })).status).toBe(403);
+    const res = await api('get', '/admin/dashboard', { token: admin });
+    expect(res.body.data.stats.revenue).toBeGreaterThan(0);
+    expect(res.body.data.monthlyRevenue.length).toBeGreaterThan(0);
   });
 
-  it('GET /orders — returns user orders', async () => {
-    const res = await request(app).get('/api/orders').set('Authorization', `Bearer ${userToken}`);
-    expect(res.statusCode).toBe(200);
-    expect(Array.isArray(res.body.data.orders)).toBe(true);
+  it('lists users and refuses unknown fields on update', async () => {
+    const users = await api('get', '/admin/users', { token: admin });
+    expect(users.body.data.users.length).toBeGreaterThanOrEqual(7);
+    const res = await api('put', `/admin/users/${users.body.data.users[0]._id}`, { token: admin, body: { password: 'hack' } });
+    expect(res.status).toBe(400);
   });
 
-  it('GET /orders/:id — returns single order', async () => {
-    const res = await request(app).get(`/api/orders/${orderId}`).set('Authorization', `Bearer ${userToken}`);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.order._id).toBe(orderId);
-  });
-
-  it('PUT /orders/:id/status — admin updates status', async () => {
-    const res = await request(app).put(`/api/orders/${orderId}/status`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'delivering' });
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.order.status).toBe('delivering');
+  it('lists coupons and subscriptions', async () => {
+    expect((await api('get', '/coupons', { token: admin })).body.data.coupons).toHaveLength(4);
+    expect((await api('get', '/admin/subscriptions', { token: admin })).body.data.subscriptions).toHaveLength(2);
   });
 });
 
-// ── CONTACT ──────────────────────────────────────────────────
-describe('Contact API', () => {
-  it('POST /contact — submits message', async () => {
-    const res = await request(app).post('/api/contact').send({
-      name: 'Test', email: 'test@test.com', message: 'Hello, this is a test message.',
-    });
-    expect(res.statusCode).toBe(201);
-  });
-});
-
-// ── ADMIN ──────────────────────────────────────────────────
-describe('Admin API', () => {
-  it('GET /admin/dashboard — admin gets stats', async () => {
-    const res = await request(app).get('/api/admin/dashboard').set('Authorization', `Bearer ${adminToken}`);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.stats).toBeDefined();
-  });
-
-  it('GET /admin/dashboard — user is forbidden', async () => {
-    const res = await request(app).get('/api/admin/dashboard').set('Authorization', `Bearer ${userToken}`);
-    expect(res.statusCode).toBe(403);
-  });
-
-  it('GET /admin/users — returns users list', async () => {
-    const res = await request(app).get('/api/admin/users').set('Authorization', `Bearer ${adminToken}`);
-    expect(res.statusCode).toBe(200);
-    expect(Array.isArray(res.body.data.users)).toBe(true);
+describe('Contact form', () => {
+  it('accepts a message', async () => {
+    const res = await api('post', '/contact', { body: { name: 'Tester', email: 'a@b.in', message: 'Hello there team' } });
+    expect(res.status).toBe(201);
   });
 });

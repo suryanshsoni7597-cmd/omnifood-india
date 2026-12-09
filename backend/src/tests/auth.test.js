@@ -1,47 +1,74 @@
 const request = require('supertest');
-const mongoose = require('mongoose');
-const app = require('../app');
-const { User } = require('../models');
-const bcrypt = require('bcryptjs');
+const { start, stop, api, DEMO, getApp } = require('./helpers');
 
-beforeAll(async () => {
-  await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/omnifood_test');
-});
+beforeAll(start, 120000);
+afterAll(stop);
 
-afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
-});
+const cookieOf = (res) => (res.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('omnifood_rt='));
 
-describe('Auth API', () => {
-  it('POST /api/auth/register — creates user', async () => {
-    const res = await request(app).post('/api/auth/register').send({
-      name: 'Test User', email: 'test@test.com', password: 'Test@123',
-    });
-    expect(res.statusCode).toBe(201);
-    expect(res.body.data.token).toBeDefined();
+describe('Authentication', () => {
+  it('rejects a wrong password with 401', async () => {
+    const res = await api('post', '/auth/login', { body: { email: DEMO.customer[0], password: 'wrong' } });
+    expect(res.status).toBe(401);
   });
 
-  it('POST /api/auth/login — returns token', async () => {
-    const res = await request(app).post('/api/auth/login').send({
-      email: 'test@test.com', password: 'Test@123',
-    });
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.token).toBeDefined();
+  it('logs in and sets the refresh cookie', async () => {
+    const res = await api('post', '/auth/login', { body: { email: DEMO.customer[0], password: DEMO.customer[1] } });
+    expect(res.status).toBe(200);
+    expect(res.body.data.accessToken).toBeDefined();
+    expect(cookieOf(res)).toBeDefined();
   });
 
-  it('POST /api/auth/login — rejects wrong password', async () => {
-    const res = await request(app).post('/api/auth/login').send({
-      email: 'test@test.com', password: 'wrong',
-    });
-    expect(res.statusCode).toBe(401);
+  it('returns the signed-in user from /auth/me', async () => {
+    const login = await api('post', '/auth/login', { body: { email: DEMO.customer[0], password: DEMO.customer[1] } });
+    const res = await api('get', '/auth/me', { token: login.body.data.accessToken });
+    expect(res.body.data.user.email).toBe(DEMO.customer[0]);
   });
-});
 
-describe('Meals API', () => {
-  it('GET /api/meals — returns meals list', async () => {
-    const res = await request(app).get('/api/meals');
-    expect(res.statusCode).toBe(200);
-    expect(Array.isArray(res.body.data.meals)).toBe(true);
+  it('rejects requests without a token', async () => {
+    const res = await api('get', '/auth/me');
+    expect(res.status).toBe(401);
+  });
+
+  it('rotates refresh tokens and revokes the family when an old one is reused', async () => {
+    const login = await api('post', '/auth/login', { body: { email: DEMO.customer[0], password: DEMO.customer[1] } });
+    const first = cookieOf(login);
+
+    const refreshed = await api('post', '/auth/refresh', { cookie: first });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.accessToken).toBeDefined();
+    const second = cookieOf(refreshed);
+
+    const reuse = await api('post', '/auth/refresh', { cookie: first });
+    expect(reuse.status).toBe(401);
+
+    const afterTheft = await api('post', '/auth/refresh', { cookie: second });
+    expect(afterTheft.status).toBe(401);
+  });
+
+  it('rejects a weak password at sign-up', async () => {
+    const res = await api('post', '/auth/register', { body: { name: 'Test User', email: 'weak@test.in', password: 'short' } });
+    expect(res.status).toBe(400);
+  });
+
+  it('registers a new user', async () => {
+    const res = await api('post', '/auth/register', { body: { name: 'Test User', email: 'new@test.in', password: 'Testing123' } });
+    expect(res.status).toBe(201);
+    expect(res.body.data.accessToken).toBeDefined();
+  });
+
+  it('refuses a duplicate email', async () => {
+    const res = await api('post', '/auth/register', { body: { name: 'Test User', email: 'new@test.in', password: 'Testing123' } });
+    expect(res.status).toBe(409);
+  });
+
+  it('blocks NoSQL injection in the login form', async () => {
+    const res = await api('post', '/auth/login', { body: { email: { $gt: '' }, password: 'x' } });
+    expect(res.status).toBe(400);
+  });
+
+  it('answers the health checks', async () => {
+    expect((await request(getApp()).get('/healthz')).status).toBe(200);
+    expect((await api('get', '/health')).status).toBe(200);
   });
 });
