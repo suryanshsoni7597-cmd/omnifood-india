@@ -1,10 +1,13 @@
 const router = require('express').Router();
 const ctrl = require('../controllers/payment.controller');
 const { protect } = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const { payment } = require('../validators/misc.validator');
 
-router.post('/create-razorpay-order', protect, ctrl.createRazorpayOrder);
-router.post('/verify-razorpay', protect, ctrl.verifyRazorpayPayment);
-router.post('/create-intent', protect, ctrl.createPaymentIntent); // Stripe fallback
-router.post('/webhook/razorpay', ctrl.razorpayWebhook);
-router.post('/webhook/stripe', ctrl.stripeWebhook);
+// The Razorpay webhook is mounted in app.js before the JSON parser, because it needs the raw body.
+router.get('/config', ctrl.config);
+router.post('/create-order', protect, validate(payment.orderOnly), ctrl.createOrder);
+router.post('/verify', protect, validate(payment.verify), ctrl.verify);
+router.post('/demo-pay', protect, validate(payment.orderOnly), ctrl.demoPay);
+
 module.exports = router;

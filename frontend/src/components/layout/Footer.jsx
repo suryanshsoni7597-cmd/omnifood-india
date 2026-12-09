@@ -1,56 +1,63 @@
 import { Link } from 'react-router-dom';
+import { Twitter, Facebook, Instagram, Linkedin, Youtube, Mail, Phone, Clock } from 'lucide-react';
+import { Logo } from './Navbar';
+import { CONTACT } from '../../constants/contact';
+
+const COLUMNS = [
+  { title: 'Product', links: [['Meals', '/meals'], ['Pricing', '/pricing'], ['How it works', '/#how'], ['Reviews', '/#testimonials']] },
+  { title: 'Company', links: [['About', '/about'], ['Contact', '/contact'], ['Careers', '#'], ['Blog', '#']] },
+  { title: 'Legal', links: [['Privacy', '#'], ['Terms', '#'], ['Cookies', '#'], ['Security', '#']] },
+];
+
+const SOCIALS = [
+  { icon: Twitter, label: 'Twitter' },
+  { icon: Facebook, label: 'Facebook' },
+  { icon: Instagram, label: 'Instagram' },
+  { icon: Linkedin, label: 'LinkedIn' },
+  { icon: Youtube, label: 'YouTube' },
+];
 
 export default function Footer() {
   return (
-    <footer className="border-t pt-14 pb-8 px-6 md:px-12"
-      style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-card)' }}>
-      <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
-        <div>
-          <div className="flex items-center gap-2.5 font-display font-bold text-xl mb-3"
-            style={{ color: 'var(--text-primary)' }}>
-            <div className="w-9 h-9 bg-brand-500 rounded-xl flex items-center justify-center">🥗</div>
-            Omnifood India
+    <footer className="px-4 md:px-8 pb-4">
+      <div className="max-w-6xl mx-auto rounded-[2rem] border px-6 md:px-12 pt-12 pb-6" style={{ background: 'var(--bg-secondary)' }}>
+        <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr_1fr_1fr] gap-10 mb-10">
+          <div>
+            <Logo />
+            <p className="text-sm text-slate-400 leading-relaxed max-w-[260px] mt-4 mb-5">
+              Healthy, home-style Indian meals delivered across India, 365 days a year.
+            </p>
+            <div className="flex gap-2">
+              {SOCIALS.map(({ icon: Icon, label }) => (
+                <a key={label} href="#" aria-label={label}
+                  className="w-9 h-9 rounded-full border flex items-center justify-center text-slate-400 hover:text-white hover:bg-brand-500 hover:border-brand-500 hover:-translate-y-0.5 transition-all duration-300">
+                  <Icon size={15} />
+                </a>
+              ))}
+            </div>
           </div>
-          <p className="text-sm text-slate-500 leading-relaxed max-w-[240px] mb-3">
-            Healthy meals delivered across India — 365 days a year.
-          </p>
-          <p className="text-xs text-brand-400 font-semibold mb-5">Proudly built in India 🇮🇳</p>
-          <div className="flex gap-2">
-            {['𝕏', 'f', 'in', '▶'].map((icon, i) => (
-              <a key={i} href="#"
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-white text-sm transition-all"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border-card)' }}>
-                {icon}
-              </a>
-            ))}
-          </div>
+          {COLUMNS.map(({ title, links }) => (
+            <div key={title}>
+              <h4 className="text-sm font-semibold text-ink mb-4">{title}</h4>
+              {links.map(([label, href]) => (
+                <Link key={label} to={href} className="block text-sm text-slate-400 hover:text-brand-400 mb-2.5 transition-colors duration-200">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          ))}
         </div>
-        {[
-          { title: 'Product', links: [['Meals', '/meals'], ['Pricing', '/pricing'], ['How it works', '/#how'], ['Reviews', '/#testimonials']] },
-          { title: 'Company', links: [['About', '/about'], ['Contact', '/contact'], ['Careers', '#'], ['Blog', '#']] },
-          { title: 'Legal', links: [['Privacy', '#'], ['Terms', '#'], ['Cookies', '#'], ['Security', '#']] },
-        ].map(({ title, links }) => (
-          <div key={title}>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-4">{title}</h4>
-            {links.map(([label, href]) => (
-              <Link key={label} to={href}
-                className="block text-sm text-slate-500 hover:text-slate-300 mb-2.5 transition-colors">
-                {label}
-              </Link>
-            ))}
+        <div className="border-t pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+          <p>&copy; {new Date().getFullYear()} Omnifood India. Made in Jaipur.</p>
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+            <a href={`mailto:${CONTACT.email}`} className="inline-flex items-center gap-1.5 hover:text-brand-400 transition-colors">
+              <Mail size={13} /> {CONTACT.email}
+            </a>
+            <a href={CONTACT.phoneHref} className="inline-flex items-center gap-1.5 hover:text-brand-400 transition-colors">
+              <Phone size={13} /> {CONTACT.phone}
+            </a>
+            <span className="inline-flex items-center gap-1.5"><Clock size={13} /> {CONTACT.hours}</span>
           </div>
-        ))}
-      </div>
-      <div className="max-w-6xl mx-auto border-t pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600"
-        style={{ borderColor: 'var(--border-card)' }}>
-        <div className="flex flex-col sm:flex-row gap-2 sm:gap-6">
-          <p>© {new Date().getFullYear()} Omnifood India. All rights reserved.</p>
-          <p>📍 Jaipur, Rajasthan, India</p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2 sm:gap-6 text-center">
-          <a href="mailto:support@omnifoodindia.in" className="hover:text-slate-400 transition-colors">support@omnifoodindia.in</a>
-          <a href="tel:+919876543210" className="hover:text-slate-400 transition-colors">+91 98765 43210</a>
-          <p>Mon–Sat, 9:00 AM – 8:00 PM IST</p>
         </div>
       </div>
     </footer>

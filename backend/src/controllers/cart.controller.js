@@ -1,59 +1,59 @@
-const { Cart, Meal } = require('../models');
-const { success, error } = require('../utils/apiResponse');
+const { Cart } = require('../models');
+const asyncHandler = require('../utils/asyncHandler');
+const { success } = require('../utils/apiResponse');
+const { PRICING } = require('../config/constants');
 
-exports.getCart = async (req, res, next) => {
-  try {
-    const cart = await Cart.findOne({ user: req.user._id }).populate('items.meal', 'name emoji price');
-    success(res, { cart: cart || { items: [], total: 0 } });
-  } catch (err) { next(err); }
+// The cart stores meal ids and quantities only; prices always come from the meal itself.
+const shape = async (cart) => {
+  if (!cart) return { items: [], total: 0 };
+  await cart.populate('items.meal', 'name price image tags isAvailable isVegan isGlutenFree calories');
+  const items = cart.items
+    .filter((i) => i.meal)
+    .map((i) => ({ meal: i.meal, quantity: i.quantity, price: i.meal.price, available: i.meal.isAvailable }));
+  return { items, total: items.reduce((s, i) => s + (i.available ? i.price * i.quantity : 0), 0) };
 };
 
-exports.addItem = async (req, res, next) => {
-  try {
-    const { mealId, quantity = 1 } = req.body;
-    const meal = await Meal.findById(mealId);
-    if (!meal) return error(res, 'Meal not found', 404);
-    let cart = await Cart.findOne({ user: req.user._id });
-    if (!cart) cart = new Cart({ user: req.user._id, items: [] });
-    const idx = cart.items.findIndex((i) => i.meal.toString() === mealId);
-    if (idx >= 0) cart.items[idx].quantity += quantity;
-    else cart.items.push({ meal: mealId, quantity, price: meal.price });
-    await cart.save();
-    await cart.populate('items.meal', 'name emoji price');
-    success(res, { cart }, 'Item added');
-  } catch (err) { next(err); }
-};
+const getOrCreate = async (userId) => (await Cart.findOne({ user: userId })) || new Cart({ user: userId, items: [] });
 
-exports.updateItem = async (req, res, next) => {
-  try {
-    const { mealId, quantity } = req.body;
-    const cart = await Cart.findOne({ user: req.user._id });
-    if (!cart) return error(res, 'Cart not found', 404);
-    if (quantity <= 0) {
-      cart.items = cart.items.filter((i) => i.meal.toString() !== mealId);
-    } else {
-      const item = cart.items.find((i) => i.meal.toString() === mealId);
-      if (item) item.quantity = quantity;
-    }
-    await cart.save();
-    await cart.populate('items.meal', 'name emoji price');
-    success(res, { cart });
-  } catch (err) { next(err); }
-};
+exports.get = asyncHandler(async (req, res) => success(res, { cart: await shape(await Cart.findOne({ user: req.user._id })) }));
 
-exports.removeItem = async (req, res, next) => {
-  try {
-    const cart = await Cart.findOne({ user: req.user._id });
-    if (!cart) return error(res, 'Cart not found', 404);
-    cart.items = cart.items.filter((i) => i.meal.toString() !== req.params.id);
-    await cart.save();
-    success(res, { cart }, 'Item removed');
-  } catch (err) { next(err); }
-};
+exports.add = asyncHandler(async (req, res) => {
+  const cart = await getOrCreate(req.user._id);
+  const line = cart.items.find((i) => String(i.meal) === req.body.mealId);
+  if (line) line.quantity = Math.min(line.quantity + req.body.quantity, PRICING.MAX_QTY_PER_ITEM);
+  else cart.items.push({ meal: req.body.mealId, quantity: req.body.quantity });
+  await cart.save();
+  success(res, { cart: await shape(cart) }, 'Added to cart');
+});
 
-exports.clearCart = async (req, res, next) => {
-  try {
-    await Cart.findOneAndUpdate({ user: req.user._id }, { items: [] });
-    success(res, null, 'Cart cleared');
-  } catch (err) { next(err); }
-};
+exports.update = asyncHandler(async (req, res) => {
+  const cart = await getOrCreate(req.user._id);
+  if (req.body.quantity === 0) cart.items = cart.items.filter((i) => String(i.meal) !== req.body.mealId);
+  else {
+    const line = cart.items.find((i) => String(i.meal) === req.body.mealId);
+    if (line) line.quantity = req.body.quantity;
+    else cart.items.push({ meal: req.body.mealId, quantity: req.body.quantity });
+  }
+  await cart.save();
+  success(res, { cart: await shape(cart) });
+});
+
+// Replaces the whole cart, used to merge a guest cart into the account after login.
+exports.replace = asyncHandler(async (req, res) => {
+  const cart = await getOrCreate(req.user._id);
+  cart.items = req.body.items.map((i) => ({ meal: i.mealId, quantity: i.quantity }));
+  await cart.save();
+  success(res, { cart: await shape(cart) });
+});
+
+exports.remove = asyncHandler(async (req, res) => {
+  const cart = await getOrCreate(req.user._id);
+  cart.items = cart.items.filter((i) => String(i.meal) !== req.params.id);
+  await cart.save();
+  success(res, { cart: await shape(cart) }, 'Removed');
+});
+
+exports.clear = asyncHandler(async (req, res) => {
+  await Cart.updateOne({ user: req.user._id }, { items: [] });
+  success(res, { cart: { items: [], total: 0 } }, 'Cart cleared');
+});

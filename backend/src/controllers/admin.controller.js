@@ -1,75 +1,56 @@
-const { User, Order, Meal, Subscription, Payment, Contact } = require('../models');
+const { User, Contact } = require('../models');
+const ApiError = require('../utils/ApiError');
+const asyncHandler = require('../utils/asyncHandler');
 const { success } = require('../utils/apiResponse');
+const { paginate, pageMeta, escapeRegex } = require('../utils/pagination');
+const analytics = require('../services/analytics.service');
+const tokens = require('../services/token.service');
 
-exports.getDashboardStats = async (req, res, next) => {
-  try {
-    const [users, orders, meals, revenue, recentOrders] = await Promise.all([
-      User.countDocuments({ role: 'user' }),
-      Order.countDocuments(),
-      Meal.countDocuments(),
-      Payment.aggregate([{ $match: { status: 'succeeded' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
-      Order.find().populate('user', 'name email').sort('-createdAt').limit(10),
-    ]);
+exports.dashboard = asyncHandler(async (req, res) => {
+  success(res, await analytics.dashboard({ months: req.validatedQuery?.months || 6 }));
+});
 
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-    const monthlyRevenue = await Payment.aggregate([
-      { $match: { status: 'succeeded', createdAt: { $gte: sixMonthsAgo } } },
-      { $group: { _id: { $month: '$createdAt' }, revenue: { $sum: '$amount' }, count: { $sum: 1 } } },
-      { $sort: { _id: 1 } },
-    ]);
+exports.users = asyncHandler(async (req, res) => {
+  const q = req.validatedQuery;
+  const page = paginate(q, { defaultLimit: 50 });
+  const filter = {};
+  if (q.role) filter.role = q.role;
+  if (q.search) {
+    const rx = new RegExp(escapeRegex(q.search), 'i');
+    filter.$or = [{ name: rx }, { email: rx }];
+  }
+  const [users, total] = await Promise.all([
+    User.find(filter).sort('-createdAt').skip(page.skip).limit(page.limit),
+    User.countDocuments(filter),
+  ]);
+  success(res, { users }, 'Success', 200, pageMeta(page, total));
+});
 
-    success(res, {
-      stats: { users, orders, meals, revenue: revenue[0]?.total || 0 },
-      recentOrders,
-      monthlyRevenue,
-    });
-  } catch (err) { next(err); }
-};
+// Only role and active status can be changed here, and admins cannot lock themselves out.
+exports.updateUser = asyncHandler(async (req, res) => {
+  if (String(req.params.id) === String(req.user._id)) throw ApiError.badRequest('You cannot change your own role or status');
+  const user = await User.findById(req.params.id);
+  if (!user) throw ApiError.notFound('User not found');
+  if (req.body.role !== undefined) user.role = req.body.role;
+  if (req.body.isActive !== undefined) user.isActive = req.body.isActive;
+  await user.save();
+  // A deactivated user or a role change should take effect at once, so end their sessions.
+  if (req.body.isActive === false || req.body.role !== undefined) await tokens.revokeAllForUser(user._id);
+  success(res, { user }, 'User updated');
+});
 
-exports.getUsers = async (req, res, next) => {
-  try {
-    const { page = 1, limit = 20, search } = req.query;
-    const filter = search ? { $or: [{ name: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }] } : {};
-    const skip = (page - 1) * limit;
-    const [users, total] = await Promise.all([
-      User.find(filter).sort('-createdAt').skip(skip).limit(+limit),
-      User.countDocuments(filter),
-    ]);
-    success(res, { users, total, page: +page, pages: Math.ceil(total / limit) });
-  } catch (err) { next(err); }
-};
+exports.contacts = asyncHandler(async (req, res) => {
+  const page = paginate(req.query, { defaultLimit: 50 });
+  const filter = ['new', 'read', 'resolved'].includes(req.query.status) ? { status: req.query.status } : {};
+  const [contacts, total] = await Promise.all([
+    Contact.find(filter).sort('-createdAt').skip(page.skip).limit(page.limit).lean(),
+    Contact.countDocuments(filter),
+  ]);
+  success(res, { contacts }, 'Success', 200, pageMeta(page, total));
+});
 
-exports.updateUser = async (req, res, next) => {
-  try {
-    const user = await User.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    success(res, { user });
-  } catch (err) { next(err); }
-};
-
-exports.deleteUser = async (req, res, next) => {
-  try {
-    await User.findByIdAndDelete(req.params.id);
-    success(res, null, 'User deleted');
-  } catch (err) { next(err); }
-};
-
-exports.getContacts = async (req, res, next) => {
-  try {
-    const contacts = await Contact.find().sort('-createdAt');
-    success(res, { contacts });
-  } catch (err) { next(err); }
-};
-
-exports.getSubscriptions = async (req, res, next) => {
-  try {
-    const { status, page = 1, limit = 20 } = req.query;
-    const filter = status ? { status } : {};
-    const skip = (page - 1) * limit;
-    const [subscriptions, total] = await Promise.all([
-      Subscription.find(filter).populate('user', 'name email').sort('-createdAt').skip(skip).limit(+limit),
-      Subscription.countDocuments(filter),
-    ]);
-    success(res, { subscriptions, total, page: +page, pages: Math.ceil(total / limit) });
-  } catch (err) { next(err); }
-};
+exports.updateContact = asyncHandler(async (req, res) => {
+  const contact = await Contact.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true });
+  if (!contact) throw ApiError.notFound('Message not found');
+  success(res, { contact }, 'Message updated');
+});

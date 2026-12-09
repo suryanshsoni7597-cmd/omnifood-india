@@ -1,182 +1,124 @@
-# Omnifood India — Deployment Guide
+# Deploying Omnifood India
 
-This is a full-stack application:
-- **Frontend** → React + Vite → deploy on **Vercel** (free)
-- **Backend** → Node.js + Express → deploy on **Render** (free)
-- **Database** → MongoDB → use **MongoDB Atlas** (free tier)
+The app runs as **one Node service**: the Express server builds and serves the React site and the API from the same address. That keeps the login cookie first-party in every browser (including Safari and Chrome with third-party cookies blocked) and means there is only one thing to deploy.
 
----
+You need two things:
 
-## Step 1 — Set Up MongoDB Atlas (Database)
-
-1. Go to [https://cloud.mongodb.com](https://cloud.mongodb.com) and sign up / log in.
-2. Create a **free M0 cluster** (choose Singapore region for best latency from India).
-3. Under **Database Access**, create a user with a strong password (note it down).
-4. Under **Network Access**, click **Add IP Address → Allow Access from Anywhere** (`0.0.0.0/0`).
-5. Click **Connect → Drivers** and copy your connection string. It looks like:
-   ```
-   mongodb+srv://youruser:yourpassword@cluster0.xxxxx.mongodb.net/omnifood_india?retryWrites=true&w=majority
-   ```
-6. Keep this URL handy — you'll need it for the backend.
+1. **A MongoDB database** that is reachable from the internet. MongoDB Atlas has a free tier.
+2. **A Node host.** Render's free tier works with the included `render.yaml`. Any Docker host works with the included `Dockerfile`.
 
 ---
 
-## Step 2 — Deploy the Backend on Render
+## Step 1: Create the database (MongoDB Atlas, free)
 
-1. Push the **`backend/`** folder to a GitHub repo (or the whole project).
-2. Go to [https://render.com](https://render.com) and sign up / log in.
-3. Click **New → Web Service** → connect your GitHub repo.
-4. If the repo contains both frontend and backend, set the **Root Directory** to `backend`.
-5. Render will auto-detect the `render.yaml` — confirm these settings:
-   - **Build Command**: `npm install`
-   - **Start Command**: `npm start`
-   - **Environment**: Node
-6. Under **Environment Variables**, add all of the following:
+1. Sign up at https://www.mongodb.com/cloud/atlas and create a free **M0** cluster (pick the Mumbai region for India).
+2. **Database Access:** add a database user with a password.
+3. **Network Access:** add `0.0.0.0/0` (allow from anywhere), because free hosts do not have fixed IP addresses.
+4. **Connect → Drivers:** copy the connection string and add a database name before the `?`, for example:
+   `mongodb+srv://omnifood:<password>@cluster0.abcde.mongodb.net/omnifood_india?retryWrites=true&w=majority`
 
-   | Key | Value |
-   |-----|-------|
-   | `NODE_ENV` | `production` |
-   | `PORT` | `10000` |
-   | `MONGODB_URI` | your Atlas connection string from Step 1 |
-   | `JWT_SECRET` | any random 32+ character string (e.g. use [https://generate-secret.now.sh/32](https://generate-secret.now.sh/32)) |
-   | `JWT_EXPIRES_IN` | `7d` |
-   | `RAZORPAY_KEY_ID` | from your Razorpay dashboard |
-   | `RAZORPAY_KEY_SECRET` | from your Razorpay dashboard |
-   | `RAZORPAY_WEBHOOK_SECRET` | from your Razorpay webhook settings |
-   | `STRIPE_SECRET_KEY` | from Stripe (optional — only if using Stripe) |
-   | `STRIPE_WEBHOOK_SECRET` | from Stripe (optional) |
-   | `SMTP_HOST` | `smtp.gmail.com` |
-   | `SMTP_PORT` | `587` |
-   | `SMTP_USER` | your Gmail address |
-   | `SMTP_PASS` | your Gmail **App Password** (not your regular password — generate at myaccount.google.com/apppasswords) |
-   | `EMAIL_FROM` | `Omnifood India <your@email.com>` |
-   | `FRONTEND_URL` | your Vercel URL (add this after Step 3 is done, e.g. `https://omnifood-india.vercel.app`) |
+## Step 2: Put the code on GitHub
 
-7. Click **Create Web Service**. Render will deploy and give you a URL like:
-   ```
-   https://omnifood-india-api.onrender.com
-   ```
-   Keep this URL — you'll need it for the frontend.
+Push this folder (the one containing `package.json`, `render.yaml`, `backend/` and `frontend/`) to a GitHub repository. The `.gitignore` already keeps out `node_modules`, `.env` files and build output.
 
-> **Note on Render free tier**: The free plan spins down after 15 minutes of inactivity. First request after sleep takes ~30 seconds. Upgrade to the $7/month Starter plan for always-on.
+## Step 3: Deploy on Render (free)
+
+1. Sign in at https://render.com with GitHub.
+2. **New → Blueprint**, pick the repository. Render reads `render.yaml`.
+3. When asked, paste the Atlas connection string into `MONGODB_URI`. Leave the Razorpay keys empty to use demo payments.
+4. Click **Apply**. The first build takes 3 to 5 minutes.
+
+Your site is live at `https://omnifood-india.onrender.com` (or similar). On the first start the server sees an empty database and loads the demo data, so you can sign in straight away with the accounts below.
+
+Free Render services sleep after 15 minutes without visitors; the first visit after that takes about 30 seconds to wake up.
+
+### Demo accounts
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@omnifoodindia.in | Admin@123 |
+| Staff (kitchen) | staff@omnifoodindia.in | Staff@123 |
+| Customer | amit.sharma@gmail.com | User@123 |
+
+Change these passwords (Dashboard → Account) if the site will be public for long.
 
 ---
 
-## Step 3 — Deploy the Frontend on Vercel
+## "Cannot connect to MongoDB" on Render
 
-1. Go to [https://vercel.com](https://vercel.com) and sign up / log in with GitHub.
-2. Click **Add New → Project** → import your GitHub repo.
-3. If the repo contains both frontend and backend, set **Root Directory** to `frontend`.
-4. Vercel auto-detects Vite. Confirm:
-   - **Framework**: Vite
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-5. Under **Environment Variables**, add:
+Open the service's **Logs** tab on Render. The server prints a line starting with `MONGODB_URI problem:` or `Likely fix:` that names the cause. The usual ones:
 
-   | Key | Value |
-   |-----|-------|
-   | `VITE_API_URL` | `https://omnifood-india-api.onrender.com/api` (your Render URL + `/api`) |
-   | `VITE_RAZORPAY_KEY_ID` | your Razorpay Key ID (the public one, starts with `rzp_`) |
+| Log says | Fix |
+|---|---|
+| still contains a placeholder such as `<db_password>` | Replace `<db_password>` (brackets included) with the real password. |
+| password contains a character such as @ # / : ? | In Atlas > Database Access, edit the user and set a password of letters and numbers only. Update `MONGODB_URI`. |
+| Atlas rejected the username or password | The user name or password is wrong. Reset the password in Atlas > Database Access and paste the new string. Note: this is the **database user**, not your Atlas login. |
+| could not reach the cluster / timed out | Atlas > Network Access > Add IP Address > **Allow access from anywhere** (`0.0.0.0/0`). Wait until it shows Active. Check the cluster is not paused. |
+| cluster address could not be found | Copy the connection string again from Atlas > Connect > Drivers. |
+| points at localhost | `MONGODB_URI` must be the Atlas string, not `mongodb://localhost...`. |
+| `Invalid environment configuration` mentioning `MONGODB_URI` | The setting is missing or misspelled. In Render > Environment it must be exactly `MONGODB_URI`. |
 
-6. Click **Deploy**. After ~1 minute, you'll get a URL like:
-   ```
-   https://omnifood-india.vercel.app
-   ```
+After changing a setting in Render, click **Manual Deploy > Deploy latest commit**.
 
-7. Go back to Render and update the `FRONTEND_URL` env var to this Vercel URL. Then redeploy the backend (or it picks it up on next deploy).
+Also check:
+
+- Deploy **one** Render service from the repository root using the Blueprint (`render.yaml`). Do not create a separate service for `backend/` and another host (such as Vercel) for `frontend/`: the website is built and served by the same service.
+- The repository must contain the folder layout from this project (`package.json` and `render.yaml` at the top, `backend/` and `frontend/` inside). If the original omnifood-india code was pushed instead, it has none of this setup.
 
 ---
 
-## Step 4 — Seed the Database (Optional)
+## Other hosts
 
-After deployment, you can seed initial meals/categories:
+### Any Docker host (Railway, Fly.io, a VPS, a college server)
 
 ```bash
-# Clone the repo locally
-cd backend
-npm install
-cp .env.example .env
-# Fill in your .env with the real values from Steps 1-2
-node src/utils/seed.js
+docker build -t omnifood .
+docker run -p 5000:5000 \
+  -e MONGODB_URI="mongodb+srv://..." \
+  -e JWT_SECRET="a-long-random-string" \
+  -e FRONTEND_URL="https://your-domain.com" \
+  -e SEED_IF_EMPTY=true \
+  omnifood
 ```
 
----
+### Plain Node (no Docker)
 
-## Local Development
-
-### Backend
 ```bash
-cd backend
-npm install
-cp .env.example .env
-# Fill in .env values
-npm run dev        # starts on http://localhost:5000
+npm run build      # installs both apps and builds the React site
+npm start          # serves site + API on $PORT (default 5000)
 ```
 
-### Frontend
-```bash
-cd frontend
-npm install
-cp .env.example .env
-# Set VITE_API_URL=http://localhost:5000/api in .env
-npm run dev        # starts on http://localhost:5173
-```
+Put the settings in `backend/.env` (copy `backend/.env.example`).
 
 ---
 
-## Project Structure
+## Settings
 
-```
-omnifood-india/
-├── frontend/                  # React + Vite app
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── layout/        # Navbar, Footer
-│   │   │   └── shared/        # CartDrawer, MealCard, ErrorBoundary, LoadingSpinner
-│   │   ├── layouts/           # MainLayout, AdminLayout
-│   │   ├── pages/             # All page components
-│   │   │   └── admin/         # Admin panel pages
-│   │   ├── services/          # api.js (axios instance)
-│   │   └── store/             # Zustand stores (auth, cart, theme)
-│   ├── index.html
-│   ├── vite.config.js
-│   ├── tailwind.config.js
-│   ├── vercel.json            # Vercel SPA routing fix
-│   └── package.json
-│
-├── backend/                   # Node.js + Express API
-│   ├── src/
-│   │   ├── config/            # db.js
-│   │   ├── controllers/       # auth, meal, cart, order, payment, admin, subscription, contact
-│   │   ├── middleware/        # auth.js, errorHandler.js
-│   │   ├── models/            # All Mongoose models (index.js)
-│   │   ├── routes/            # All Express routers
-│   │   ├── utils/             # logger, email, apiResponse, seed
-│   │   ├── tests/             # Jest tests
-│   │   ├── app.js             # Express app setup
-│   │   └── server.js          # Entry point
-│   ├── render.yaml            # Render deployment config
-│   └── package.json
-│
-└── DEPLOYMENT.md              # This file
-```
+| Variable | Required | What it does |
+|---|---|---|
+| `MONGODB_URI` | Yes | MongoDB connection string |
+| `JWT_SECRET` | Yes | Long random string used to sign logins (Render generates one) |
+| `NODE_ENV` | | `production` on a live server |
+| `PORT` | | Port to listen on. Hosts usually set this for you |
+| `FRONTEND_URL` | | Public address of the site, used in email links. On Render it defaults to the Render address |
+| `SEED_IF_EMPTY` | | `true` loads demo data when the database is empty |
+| `ALLOW_DEMO_PAYMENTS` | | `true` (default) simulates online payment when no Razorpay keys are set. `false` leaves cash on delivery only |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | | Real payments. Once set, demo payments are switched off automatically |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | | Sending real emails. Without them emails are written to the log |
+| `JWT_ACCESS_EXPIRES_IN`, `REFRESH_TOKEN_DAYS` | | Login lifetimes (default 15m and 7 days) |
+| `COOKIE_SAME_SITE` | | Leave as `lax`. Use `none` only for a split deployment (below) |
+
+### Razorpay webhook (only with real keys)
+
+In the Razorpay dashboard add a webhook to `https://<your-site>/api/v1/payments/webhook` for `payment.captured` and `payment.failed`, and copy its secret into `RAZORPAY_WEBHOOK_SECRET`.
 
 ---
 
-## Common Issues & Fixes
+## Split deployment (not recommended)
 
-**Frontend shows blank page after deploy**
-- Check that `vercel.json` has the rewrite rule (it does ✅). If routes 404, redeploy from Vercel dashboard.
+If you must host the frontend separately (for example on Vercel):
 
-**API calls fail (CORS error)**
-- Make sure `FRONTEND_URL` in Render env vars matches your exact Vercel URL (no trailing slash).
+- Frontend: set `VITE_API_URL=https://<api-host>/api/v1` before building.
+- Backend: set `FRONTEND_URL=https://<frontend-host>` and `COOKIE_SAME_SITE=none`.
 
-**MongoDB connection fails**
-- Double-check the Atlas connection string. Make sure Network Access allows `0.0.0.0/0`.
-
-**Razorpay not working**
-- In test mode, use Razorpay test credentials. For production, complete KYC on Razorpay dashboard.
-- Never expose `RAZORPAY_KEY_SECRET` in the frontend — it's backend-only.
-
-**Render service sleeps (free tier)**
-- First request after idle takes ~30s. Use [UptimeRobot](https://uptimerobot.com) (free) to ping your Render URL every 5 minutes to keep it awake.
+Browsers that block third-party cookies (Safari, Brave, Chrome in some modes) will then sign users out every 15 minutes, which is why the single-service setup is the default.

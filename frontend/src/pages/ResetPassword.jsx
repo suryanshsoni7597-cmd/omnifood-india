@@ -3,13 +3,14 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff } from 'lucide-react';
-import api from '../services/api';
+import { Eye, EyeOff, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Logo } from '../components/layout/Navbar';
+import api, { errorMessage } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import toast from 'react-hot-toast';
 
 const schema = z.object({
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters').regex(/[A-Za-z]/, 'Include at least one letter').regex(/[0-9]/, 'Include at least one number'),
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, {
   message: 'Passwords do not match', path: ['confirmPassword'],
@@ -19,20 +20,18 @@ export default function ResetPassword() {
   const [showPass, setShowPass] = useState(false);
   const { token } = useParams();
   const navigate = useNavigate();
-  const { login } = useAuthStore();
+  const { setSession } = useAuthStore();
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
 
   const onSubmit = async ({ password }) => {
     try {
       const { data } = await api.post(`/auth/reset-password/${token}`, { password });
-      // Auto-login after reset
-      if (data.data?.token) {
-        localStorage.setItem('token', data.data.token);
-        toast.success('Password reset! You are now logged in.');
-        navigate('/dashboard');
-      }
+      // The server signs the user in after a successful reset.
+      setSession(data.data);
+      toast.success('Password updated. You are now signed in.');
+      navigate('/dashboard');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Reset link is invalid or expired.');
+      toast.error(errorMessage(err, 'This reset link is invalid or has expired.'));
     }
   };
 
@@ -40,11 +39,8 @@ export default function ResetPassword() {
     <div className="min-h-screen flex items-center justify-center px-6 pt-20">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 font-display font-bold text-xl mb-6" style={{ color: 'var(--text-primary)' }}>
-            <div className="w-9 h-9 bg-brand-500 rounded-xl flex items-center justify-center">🥗</div>
-            Omnifood
-          </Link>
-          <h1 className="font-display text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Set new password</h1>
+          <div className="flex justify-center mb-6"><Logo /></div>
+          <h1 className="font-display text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>Set new password</h1>
           <p className="text-slate-500 text-sm">Choose a strong password for your account.</p>
         </div>
         <div className="card-glass rounded-3xl p-8">
@@ -54,7 +50,7 @@ export default function ResetPassword() {
               <div className="relative">
                 <input {...register('password')} type={showPass ? 'text' : 'password'} placeholder="Min 6 characters" className="input-dark pr-10" />
                 <button type="button" onClick={() => setShowPass(!showPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-ink">
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
@@ -66,13 +62,13 @@ export default function ResetPassword() {
               {errors.confirmPassword && <p className="text-red-400 text-xs mt-1">{errors.confirmPassword.message}</p>}
             </div>
             <button type="submit" disabled={isSubmitting}
-              className="btn-brand w-full py-3.5 rounded-xl font-semibold disabled:opacity-60">
-              {isSubmitting ? 'Resetting...' : 'Reset password →'}
+              className="btn-brand w-full py-3.5 font-semibold disabled:opacity-60">
+              {isSubmitting ? 'Resetting' : <>Reset password <ArrowRight size={16} /></>}
             </button>
           </form>
         </div>
         <p className="text-center text-sm text-slate-500 mt-6">
-          <Link to="/login" className="text-brand-400 hover:text-brand-300 font-medium">← Back to login</Link>
+          <Link to="/login" className="text-brand-400 hover:text-brand-300 font-medium inline-flex items-center gap-1.5"><ArrowLeft size={14} /> Back to login</Link>
         </p>
       </div>
     </div>

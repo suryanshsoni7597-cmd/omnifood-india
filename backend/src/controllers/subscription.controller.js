@@ -1,56 +1,57 @@
-const { Subscription, User } = require('../models');
-const { success, error } = require('../utils/apiResponse');
+const { Subscription } = require('../models');
+const ApiError = require('../utils/ApiError');
+const asyncHandler = require('../utils/asyncHandler');
+const { success } = require('../utils/apiResponse');
+const { paginate, pageMeta } = require('../utils/pagination');
+const { PLANS } = require('../config/constants');
+const subs = require('../services/subscription.service');
 
-exports.getSubscriptions = async (req, res, next) => {
-  try {
-    const filter = req.user.role === 'admin' ? {} : { user: req.user._id };
-    const { page = 1, limit = 20, status } = req.query;
-    if (status) filter.status = status;
-    const skip = (page - 1) * limit;
-    const [subscriptions, total] = await Promise.all([
-      Subscription.find(filter).populate('user', 'name email').sort('-createdAt').skip(skip).limit(+limit),
-      Subscription.countDocuments(filter),
-    ]);
-    success(res, { subscriptions, total, page: +page, pages: Math.ceil(total / limit) });
-  } catch (err) { next(err); }
-};
+const MEAL_FIELDS = 'name price image tags calories isVegan isGlutenFree';
 
-exports.createSubscription = async (req, res, next) => {
-  try {
-    const { plan, mealsPerDay, pricePerMonth } = req.body;
-    const existing = await Subscription.findOne({ user: req.user._id, status: 'active' });
-    if (existing) return error(res, 'You already have an active subscription', 400);
-    const sub = await Subscription.create({ user: req.user._id, plan, mealsPerDay, pricePerMonth });
-    success(res, { subscription: sub }, 'Subscription created', 201);
-  } catch (err) { next(err); }
-};
+exports.plans = asyncHandler(async (req, res) => success(res, { plans: PLANS }));
 
-exports.updateSubscription = async (req, res, next) => {
-  try {
-    const filter = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, user: req.user._id };
-    const sub = await Subscription.findOneAndUpdate(filter, req.body, { new: true, runValidators: true });
-    if (!sub) return error(res, 'Subscription not found', 404);
-    success(res, { subscription: sub }, 'Subscription updated');
-  } catch (err) { next(err); }
-};
+// Returns the customer's current subscription with this week's menu filled in.
+exports.mine = asyncHandler(async (req, res) => {
+  let sub = await Subscription.findOne({ user: req.user._id, status: { $ne: 'cancelled' } }).sort('-createdAt');
+  if (sub) {
+    sub = await subs.refreshPlanIfStale(sub);
+    await sub.populate('weeklyPlan.meals', MEAL_FIELDS);
+  }
+  success(res, { subscription: sub });
+});
 
-exports.deleteSubscription = async (req, res, next) => {
-  try {
-    const filter = req.user.role === 'admin' ? { _id: req.params.id } : { _id: req.params.id, user: req.user._id };
-    const sub = await Subscription.findOneAndDelete(filter);
-    if (!sub) return error(res, 'Subscription not found', 404);
-    success(res, null, 'Subscription deleted');
-  } catch (err) { next(err); }
-};
+const withMeals = async (sub) => sub.populate('weeklyPlan.meals', MEAL_FIELDS);
 
-exports.cancelSubscription = async (req, res, next) => {
-  try {
-    const sub = await Subscription.findOneAndUpdate(
-      { _id: req.params.id, user: req.user._id },
-      { status: 'cancelled' },
-      { new: true }
-    );
-    if (!sub) return error(res, 'Subscription not found', 404);
-    success(res, { subscription: sub }, 'Subscription cancelled');
-  } catch (err) { next(err); }
-};
+exports.create = asyncHandler(async (req, res) => {
+  const sub = await subs.create(req.user, req.body);
+  success(res, { subscription: await withMeals(sub) }, 'Subscription started', 201);
+});
+exports.pause = asyncHandler(async (req, res) => success(res, { subscription: await withMeals(await subs.pause(req.params.id, req.user, req.body.until)) }, 'Subscription paused'));
+exports.resume = asyncHandler(async (req, res) => success(res, { subscription: await withMeals(await subs.resume(req.params.id, req.user)) }, 'Subscription resumed'));
+exports.cancel = asyncHandler(async (req, res) => success(res, { subscription: await subs.cancel(req.params.id, req.user, req.body.reason) }, 'Subscription cancelled'));
+exports.swap = asyncHandler(async (req, res) => success(res, { subscription: await withMeals(await subs.swapMeal(req.params.id, req.user, req.body)) }, 'Meal swapped'));
+exports.skip = asyncHandler(async (req, res) => {
+  const sub = await subs.skipDay(req.params.id, req.user, req.body);
+  success(res, { subscription: await withMeals(sub) }, req.body.skipped ? 'Delivery skipped' : 'Delivery restored');
+});
+
+exports.adminList = asyncHandler(async (req, res) => {
+  const q = req.validatedQuery || req.query;
+  const page = paginate(q, { defaultLimit: 50 });
+  const filter = q.status ? { status: q.status } : {};
+  const [subscriptions, total] = await Promise.all([
+    Subscription.find(filter).select('-weeklyPlan').populate('user', 'name email').sort('-createdAt').skip(page.skip).limit(page.limit).lean(),
+    Subscription.countDocuments(filter),
+  ]);
+  success(res, { subscriptions }, 'Success', 200, pageMeta(page, total));
+});
+
+exports.adminUpdate = asyncHandler(async (req, res) => {
+  const sub = await Subscription.findById(req.params.id);
+  if (!sub) throw ApiError.notFound('Subscription not found');
+  sub.status = req.body.status;
+  if (req.body.status === 'cancelled') sub.cancelledAt = new Date();
+  if (req.body.status === 'active') sub.pausedUntil = undefined;
+  await sub.save();
+  success(res, { subscription: sub }, 'Subscription updated');
+});

@@ -1,26 +1,55 @@
 const jwt = require('jsonwebtoken');
+const env = require('../config/env');
 const { User } = require('../models');
-const { error } = require('../utils/apiResponse');
+const ApiError = require('../utils/ApiError');
+const asyncHandler = require('../utils/asyncHandler');
 
-const protect = async (req, res, next) => {
-  const auth = req.headers.authorization;
-  if (!auth?.startsWith('Bearer ')) return error(res, 'Not authenticated', 401);
-  try {
-    const decoded = jwt.verify(auth.split(' ')[1], process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id).select('-password');
-    if (!req.user) return error(res, 'User not found', 401);
-    next();
-  } catch {
-    return error(res, 'Invalid token', 401);
-  }
+const readToken = (req) => {
+  const header = req.headers.authorization;
+  return header?.startsWith('Bearer ') ? header.slice(7) : null;
 };
 
-const admin = (req, res, next) => {
-  if (req.user?.role !== 'admin') return error(res, 'Admin access required', 403);
+const loadUser = async (token) => {
+  const payload = jwt.verify(token, env.JWT_SECRET);
+  if (payload.type !== 'access') throw ApiError.unauthorized('Invalid token');
+  const user = await User.findById(payload.sub);
+  if (!user || !user.isActive) throw ApiError.unauthorized('Account not found or disabled');
+  // Tokens issued before a password change are no longer valid.
+  if (user.passwordChangedAt && payload.iat * 1000 < user.passwordChangedAt.getTime() - 1000) {
+    throw ApiError.unauthorized('Session expired, please log in again');
+  }
+  return user;
+};
+
+// Requires a valid access token.
+const protect = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+  if (!token) throw ApiError.unauthorized();
+  try {
+    req.user = await loadUser(token);
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw ApiError.unauthorized(err.name === 'TokenExpiredError' ? 'Access token expired' : 'Invalid token');
+  }
+  next();
+});
+
+// Attaches the user when a valid token is present, but never blocks the request.
+const optionalAuth = asyncHandler(async (req, res, next) => {
+  const token = readToken(req);
+  if (token) {
+    try { req.user = await loadUser(token); } catch { /* treat as guest */ }
+  }
+  next();
+});
+
+// Role-based access: authorize('admin'), authorize('admin', 'staff').
+const authorize = (...roles) => (req, res, next) => {
+  if (!req.user) return next(ApiError.unauthorized());
+  if (!roles.includes(req.user.role)) return next(ApiError.forbidden());
   next();
 };
 
-const signToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
+const admin = authorize('admin');
 
-module.exports = { protect, admin, signToken };
+module.exports = { protect, optionalAuth, authorize, admin };

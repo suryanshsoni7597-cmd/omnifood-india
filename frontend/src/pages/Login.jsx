@@ -3,7 +3,8 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Logo } from '../components/layout/Navbar';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
 import toast from 'react-hot-toast';
@@ -16,19 +17,21 @@ const schema = z.object({
 export default function Login() {
   const [showPass, setShowPass] = useState(false);
   const { login, isLoading } = useAuthStore();
-  const { syncFromServer } = useCartStore();
+  const { mergeWithServer } = useCartStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from || '/';
+  const next = new URLSearchParams(location.search).get('next');
+  const from = location.state?.from || (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : null);
 
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data) => {
     const result = await login(data.email, data.password);
     if (result.success) {
-      syncFromServer();
-      toast.success('Welcome back!');
-      navigate(from, { replace: true });
+      mergeWithServer();
+      toast.success(`Welcome back, ${result.user.name.split(' ')[0]}`);
+      const role = result.user.role;
+      navigate(from || (role === 'admin' ? '/admin' : role === 'staff' ? '/admin/orders' : '/'), { replace: true });
     } else {
       toast.error(result.message);
     }
@@ -38,11 +41,8 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center px-6 pt-20">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 font-display font-bold text-xl mb-6" style={{ color: 'var(--text-primary)' }}>
-            <div className="w-9 h-9 bg-brand-500 rounded-xl flex items-center justify-center">🥗</div>
-            Omnifood
-          </Link>
-          <h1 className="font-display text-3xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>Welcome back</h1>
+          <div className="flex justify-center mb-6"><Logo /></div>
+          <h1 className="font-display text-3xl font-bold tracking-tight mb-2" style={{ color: 'var(--text-primary)' }}>Welcome back</h1>
           <p className="text-slate-500 text-sm">Sign in to your account</p>
         </div>
         <div className="card-glass rounded-3xl p-8">
@@ -60,21 +60,22 @@ export default function Login() {
                 </Link>
               </div>
               <div className="relative">
-                <input {...register('password')} type={showPass ? 'text' : 'password'} placeholder="••••••••" className="input-dark pr-10" />
+                <input {...register('password')} type={showPass ? 'text' : 'password'} placeholder="Your password" className="input-dark pr-10" />
                 <button type="button" onClick={() => setShowPass(!showPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-ink">
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
               {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>}
             </div>
             <button type="submit" disabled={isLoading}
-              className="btn-brand w-full py-3.5 rounded-xl font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
-              {isLoading ? 'Signing in...' : 'Sign in →'}
+              className="btn-brand w-full py-3.5 font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
+              {isLoading ? 'Signing in' : <>Sign in <ArrowRight size={16} /></>}
             </button>
           </form>
-          <div className="mt-4 p-3 bg-brand-500/8 border border-brand-500/20 rounded-xl text-xs text-slate-400 text-center">
-            <strong className="text-slate-300">Demo Admin:</strong> admin@omnifood.com / Admin@123
+          <div className="mt-4 p-3 bg-brand-500/8 border border-brand-500/20 rounded-xl text-xs text-slate-400 flex items-center justify-center gap-2">
+            <ShieldCheck size={14} className="text-brand-400 flex-shrink-0" />
+            <span><strong className="text-slate-300">Demo admin:</strong> admin@omnifoodindia.in / Admin@123</span>
           </div>
         </div>
         <p className="text-center text-sm text-slate-500 mt-6">

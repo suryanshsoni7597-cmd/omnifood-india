@@ -10,11 +10,13 @@ A full-stack food delivery subscription platform — React + Vite frontend, Node
 
 | Name | Role |
 |------|------|
-| Gaurav Saini | Founder &  Developer |
+| Gaurav Saini | Founder & Frontend Developer |
+| Suryansh Soni | Database & Documentation |
+| Dhruv Kumawat | Backend & API Development |
 
 📍 **HQ:** Jaipur, Rajasthan, India  
 📧 **Email:** support@omnifoodindia.in  
-📞 **Phone:** +91 98765 43210  
+📞 **Phone:** +91 96107 68239  
 ⏰ **Hours:** Monday–Saturday, 9:00 AM – 8:00 PM IST
 
 ---
@@ -22,29 +24,25 @@ A full-stack food delivery subscription platform — React + Vite frontend, Node
 ## 🚀 Quick Start
 
 ```bash
-# Backend
+# Backend (http://localhost:5000)
 cd backend
-cp .env.example .env   # fill in your values
+cp .env.example .env   # set MONGODB_URI and JWT_SECRET
 npm install
-npm run dev            # http://localhost:5000
+npm run seed           # demo users, meals, orders, reviews, coupons, plans
+npm run dev
 
-# Frontend
+# Frontend (http://localhost:5173, forwards /api to the backend)
 cd frontend
-cp .env.example .env   # fill in your values
 npm install
-npm run dev            # http://localhost:5173
+npm run dev
 ```
 
-### Seed Indian Data
-
-```bash
-cd backend
-node src/utils/seed.js
-```
-
-**Demo credentials:**
+**Demo accounts:**
 - Admin: `admin@omnifoodindia.in` / `Admin@123`
-- User: `amit.sharma@gmail.com` / `User@123`
+- Staff (kitchen): `staff@omnifoodindia.in` / `Staff@123`
+- Customer: `amit.sharma@gmail.com` / `User@123`
+
+API reference and architecture: [backend/README.md](backend/README.md)
 
 ---
 
@@ -122,52 +120,14 @@ Covers: Auth · Meals API · Cart · Orders · Subscriptions · Payments
 
 ## 🚢 Deployment
 
-**Backend → Render (Singapore region)**
+The site and API deploy together as **one Node service**, so it works from any device and browser. Free setup: MongoDB Atlas for the database plus Render for hosting (`render.yaml` included). A `Dockerfile` is included for any other host.
 
 ```bash
-# Set all env vars in Render dashboard
-# render.yaml already configured
+npm run build   # install both apps and build the site
+npm start       # serve site + API on $PORT
 ```
 
-**Frontend → Vercel**
-
-```bash
-vercel --prod
-# Set VITE_API_URL and VITE_RAZORPAY_KEY_ID in Vercel env
-```
-
----
-
-## ⚙️ Environment Variables
-
-### Backend (`.env`)
-
-```env
-NODE_ENV=production
-PORT=5000
-MONGODB_URI=mongodb+srv://...
-JWT_SECRET=min_32_chars
-JWT_EXPIRES_IN=7d
-RAZORPAY_KEY_ID=rzp_live_...
-RAZORPAY_KEY_SECRET=...
-RAZORPAY_WEBHOOK_SECRET=...
-STRIPE_SECRET_KEY=sk_live_...  # optional
-STRIPE_WEBHOOK_SECRET=...       # optional
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=support@omnifoodindia.in
-SMTP_PASS=your_app_password
-EMAIL_FROM=Omnifood India <support@omnifoodindia.in>
-FRONTEND_URL=https://omnifoodindia.in
-```
-
-### Frontend (`.env`)
-
-```env
-VITE_API_URL=https://api.omnifoodindia.in/api
-VITE_RAZORPAY_KEY_ID=rzp_live_...
-VITE_STRIPE_PUBLISHABLE_KEY=pk_live_...  # optional
-```
+Step-by-step guide and all settings: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ---
 

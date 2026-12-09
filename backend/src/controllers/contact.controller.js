@@ -1,12 +1,10 @@
 const { Contact } = require('../models');
+const asyncHandler = require('../utils/asyncHandler');
 const { success } = require('../utils/apiResponse');
-const { contactAckEmail } = require('../utils/email');
+const email = require('../services/email.service');
 
-exports.submitContact = async (req, res, next) => {
-  try {
-    const { name, email, subject, message } = req.body;
-    await Contact.create({ name, email, subject, message });
-    contactAckEmail(name, email).catch(() => {});
-    success(res, null, 'Message received. We\'ll be in touch soon!', 201);
-  } catch (err) { next(err); }
-};
+exports.create = asyncHandler(async (req, res) => {
+  const contact = await Contact.create(req.body);
+  email.contactAck(contact.name, contact.email).catch(() => {});
+  success(res, { id: contact._id }, "Message sent. We'll get back to you within 24 hours.", 201);
+});

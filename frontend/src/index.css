@@ -2,48 +2,103 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Omnifood theme tokens. Dark (deep navy) is the default; `.light` on <html>
+ * switches to the light palette. Tailwind colour tokens are RGB channels.
+ */
 @layer base {
   :root {
-    /* Dark mode defaults */
+    --ink: 241 245 249;          /* #f1f5f9 */
+    --surface: 15 23 42;         /* #0f172a */
+
+    --brand-50: 20 46 38;        /* deep green tint */
+    --brand-100: 22 78 52;
+    --brand-300: 134 239 172;    /* #86efac */
+    --brand-400: 74 222 128;     /* #4ade80 */
+    --brand-500: 34 197 94;      /* #22c55e */
+    --brand-600: 22 163 74;      /* #16a34a */
+
+    --slate-200: 226 232 240;
+    --slate-300: 203 213 225;
+    --slate-400: 148 163 184;
+    --slate-500: 100 116 139;
+    --slate-600: 71 85 105;
+
     --bg-primary:   #080e1a;
     --bg-secondary: #0f172a;
-    --bg-card:      rgba(255,255,255,0.03);
-    --border-card:  rgba(255,255,255,0.07);
+    --bg-card:      rgba(255, 255, 255, 0.035);
+    --bg-card-solid:#111a2b;
+    --border-card:  rgba(255, 255, 255, 0.08);
     --text-primary: #f1f5f9;
     --text-muted:   #94a3b8;
     --text-subtle:  #64748b;
+    --shadow-card:  0 20px 40px -20px rgba(0, 0, 0, 0.6);
+    --glow:         0 0 0 1px rgba(34, 197, 94, 0.35), 0 20px 50px -20px rgba(34, 197, 94, 0.35);
   }
 
   :root.light {
+    --ink: 15 23 42;
+    --surface: 255 255 255;
+
+    --brand-50: 220 252 231;     /* #dcfce7 */
+    --brand-100: 187 247 208;    /* #bbf7d0 */
+    --brand-300: 22 163 74;
+    --brand-400: 22 163 74;      /* #16a34a — readable on white */
+    --brand-500: 34 197 94;
+    --brand-600: 22 163 74;
+
+    --slate-200: 30 41 59;
+    --slate-300: 51 65 85;
+    --slate-400: 71 85 105;
+    --slate-500: 100 116 139;
+    --slate-600: 148 163 184;
+
     --bg-primary:   #f8fafc;
     --bg-secondary: #f1f5f9;
-    --bg-card:      rgba(255,255,255,0.9);
-    --border-card:  rgba(0,0,0,0.08);
+    --bg-card:      #ffffff;
+    --bg-card-solid:#ffffff;
+    --border-card:  rgba(15, 23, 42, 0.08);
     --text-primary: #0f172a;
     --text-muted:   #475569;
     --text-subtle:  #94a3b8;
+    --shadow-card:  0 20px 40px -24px rgba(15, 23, 42, 0.25);
+    --glow:         0 0 0 1px rgba(34, 197, 94, 0.45), 0 20px 50px -24px rgba(34, 197, 94, 0.45);
   }
 
   * { box-sizing: border-box; }
 
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Poppins', system-ui, sans-serif;
     background: var(--bg-primary);
     color: var(--text-primary);
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
-  ::-webkit-scrollbar        { width: 4px; }
+  ::selection { background: rgb(var(--brand-500) / 0.3); }
+
+  ::-webkit-scrollbar        { width: 6px; }
   ::-webkit-scrollbar-track  { background: transparent; }
-  ::-webkit-scrollbar-thumb  { background: #334155; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb  { background: rgb(var(--brand-500) / 0.35); border-radius: 99px; }
 
   html { scroll-behavior: smooth; }
+  :root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+
+  a, button { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid rgb(var(--brand-500) / 0.7); outline-offset: 2px; border-radius: 9999px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+
+  select option { background: var(--bg-card-solid); color: var(--text-primary); }
 }
 
 @layer components {
   .gradient-text {
-    background: linear-gradient(135deg, #4ade80, #16a34a);
+    background: linear-gradient(120deg, #4ade80 0%, #22c55e 45%, #16a34a 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -52,37 +107,88 @@
   .card-glass {
     background: var(--bg-card);
     border: 1px solid var(--border-card);
+    transition: border-color 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), transform 0.35s var(--ease-out), background-color 0.35s var(--ease-out);
   }
+  .card-glass:hover { box-shadow: var(--shadow-card); }
 
-  :root.light .card-glass {
-    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  /* Card that lights up with a green glow ring on hover */
+  .card-glow {
+    @apply card-glass;
   }
+  .card-glow:hover { box-shadow: var(--glow); border-color: transparent; }
 
+  /* Buttons — pill shaped */
   .btn-brand {
-    @apply bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl px-5 py-2.5 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98];
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    box-shadow: 0 10px 24px -10px rgba(34, 197, 94, 0.7);
   }
+  .btn-brand:hover { box-shadow: 0 14px 30px -10px rgba(34, 197, 94, 0.85); }
 
-  .btn-ghost-light {
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98];
     border: 1px solid var(--border-card);
-    color: var(--text-muted);
-    @apply rounded-xl px-5 py-2.5 transition-all duration-200 bg-transparent hover:opacity-80;
+    color: var(--text-primary);
+    background: var(--bg-card);
   }
+  .btn-outline:hover {
+    border-color: rgb(var(--brand-500) / 0.6);
+    color: rgb(var(--brand-400));
+  }
+  .btn-ghost-light { @apply btn-outline; }
 
+  /* Forms */
   .input-dark {
-    @apply w-full px-4 py-3 rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all;
+    @apply w-full px-4 py-3 rounded-xl text-sm transition-all outline-none focus:outline-none focus:ring-2 focus:ring-brand-500/40;
     background: var(--bg-card);
     border: 1px solid var(--border-card);
     color: var(--text-primary);
   }
+  .input-dark:focus { border-color: rgb(var(--brand-500) / 0.6); }
+  .input-dark::placeholder { color: var(--text-subtle); }
 
-  :root.light .input-dark::placeholder { color: #94a3b8; }
-
+  /* Section headings */
   .section-tag {
-    @apply text-xs font-bold tracking-widest uppercase text-brand-500 mb-3 block;
+    @apply inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-400 mb-4;
   }
-
+  .section-tag::before {
+    content: '';
+    @apply w-6 h-[2px] rounded-full bg-brand-500;
+  }
   .section-title {
-    @apply font-display text-3xl md:text-5xl font-bold leading-tight mb-4;
+    @apply font-display text-3xl md:text-[2.6rem] font-bold leading-[1.15] tracking-tight mb-4;
     color: var(--text-primary);
   }
+  .section-sub {
+    @apply text-[15px] leading-relaxed max-w-[540px];
+    color: var(--text-muted);
+  }
+
+  /* Small pills */
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold;
+  }
+  .pill-green { @apply pill bg-brand-500/15 text-brand-400; }
+  .pill-muted { @apply pill bg-ink/5 text-slate-400; }
+
+  /* Soft green-tinted panel used for page headers and CTAs */
+  .panel-hero {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border-card);
+    background:
+      radial-gradient(600px 260px at 0% 0%, rgb(34 197 94 / 0.16), transparent 70%),
+      radial-gradient(500px 240px at 100% 100%, rgb(22 163 74 / 0.12), transparent 70%),
+      var(--bg-secondary);
+  }
+
+  /* Subtle dotted backdrop */
+  .bg-dots {
+    background-image: radial-gradient(rgb(var(--ink) / 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
 }
+
+/* Horizontal tab rows scroll by swipe without showing a scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
