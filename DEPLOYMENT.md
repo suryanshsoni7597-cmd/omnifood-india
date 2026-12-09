@@ -2,7 +2,7 @@
 
 The app runs as **one Node service**: the Express server builds and serves the React site and the API from the same address. That keeps the login cookie first-party in every browser (including Safari and Chrome with third-party cookies blocked) and means there is only one thing to deploy.
 
-**Quickest way (no database account):** click **Deploy to Render** in the README, enter a Blueprint name and click **Deploy Blueprint**. Without `MONGODB_URI` the server runs a built-in MongoDB and loads the demo data on every start. Changes are lost when the service restarts or sleeps, which is fine for demos.
+**Quickest way (no database account):** in Render click **New** > **Blueprint**, choose this repository, enter a Blueprint name and click **Deploy Blueprint**. Without `MONGODB_URI` the server runs a built-in MongoDB and loads the demo data on every start. Changes are lost when the service restarts or sleeps, which is fine for demos.
 
 **To keep data permanently** you need:
 

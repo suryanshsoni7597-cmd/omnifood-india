@@ -4,8 +4,6 @@
 
 A full-stack food delivery and meal subscription platform: a React website and an Express + MongoDB API, deployed together as one service.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/suryanshsoni7597-cmd/omnifood-india)
-
 **Live demo:** https://omnifood-india-4jbc.onrender.com
 
 > Hosted on Render's free plan: if nobody has visited for 15 minutes, the first visit takes about a minute while the site wakes up.
@@ -14,39 +12,42 @@ A full-stack food delivery and meal subscription platform: a React website and a
 
 ## Contents
 
-1. [Screenshots](#screenshots)
+1. [Demo accounts](#demo-accounts)
 2. [Architecture](#architecture)
 3. [Demo walkthrough (for the presentation)](#demo-walkthrough-for-the-presentation)
 4. [Team](#team)
 5. [Features](#features)
 6. [Tech stack](#tech-stack)
-7. [Demo accounts](#demo-accounts)
-8. [Run it on your computer](#run-it-on-your-computer)
-9. [Put it online (free)](#put-it-online-free)
-10. [Settings (environment variables)](#settings-environment-variables)
-11. [Project structure](#project-structure)
-12. [How the backend works](#how-the-backend-works)
-13. [API reference](#api-reference)
-14. [Tests](#tests)
-15. [Meals, plans and coupons](#meals-plans-and-coupons)
-16. [Troubleshooting](#troubleshooting)
-17. [Contact](#contact)
+7. [Run it on your computer](#run-it-on-your-computer)
+8. [Put it online (free)](#put-it-online-free)
+9. [Settings (environment variables)](#settings-environment-variables)
+10. [Project structure](#project-structure)
+11. [How the backend works](#how-the-backend-works)
+12. [API reference](#api-reference)
+13. [Tests](#tests)
+14. [Meals, plans and coupons](#meals-plans-and-coupons)
+15. [Troubleshooting](#troubleshooting)
+16. [Contact](#contact)
 
 ---
 
-## Screenshots
+## Demo accounts
 
-| Home | Meals |
-|------|-------|
-| ![Home page](docs/screenshots/home.jpg) | ![Meals page with categories, search and filters](docs/screenshots/meals.jpg) |
-| **Meal details and reviews** | **Pricing plans** |
-| ![Meal details with nutrition and reviews](docs/screenshots/meal-detail.jpg) | ![Subscription plans](docs/screenshots/pricing.jpg) |
-| **Checkout (prices worked out by the server)** | **Order tracking timeline** |
-| ![Checkout with saved address, coupons and payment](docs/screenshots/checkout.jpg) | ![Order tracking with status timeline](docs/screenshots/order-tracking.jpg) |
-| **Customer dashboard** | **Admin dashboard** |
-| ![Customer dashboard with orders, meal plan, reviews, addresses and account](docs/screenshots/dashboard.jpg) | ![Admin dashboard with revenue, orders and best sellers](docs/screenshots/admin-dashboard.jpg) |
-| **Admin: managing orders** | **On a phone** |
-| ![Admin order management](docs/screenshots/admin-orders.jpg) | <img src="docs/screenshots/mobile-home.jpg" alt="Home page on a phone" width="48%"> <img src="docs/screenshots/mobile-meals.jpg" alt="Meals page on a phone" width="48%"> |
+Use these to sign in on the [live demo](https://omnifood-india-4jbc.onrender.com/login). They are created automatically whenever the site starts with an empty database, so they always work, even after the site restarts.
+
+| Role | Name | Email | Password | What they can do |
+|------|------|-------|----------|------------------|
+| Admin | Gaurav Saini | `admin@omnifoodindia.in` | `Admin@123` | Everything: dashboard and charts, meals, orders, coupons, users, subscriptions, contact messages |
+| Kitchen staff | Kitchen Desk | `staff@omnifoodindia.in` | `Staff@123` | Order queue: move orders through preparing, out for delivery, delivered |
+| Customer | Amit Sharma (Jaipur) | `amit.sharma@gmail.com` | `User@123` | Has past orders, saved address, reviews and an active meal plan |
+| Customer | Sneha Gupta (New Delhi) | `sneha.gupta@gmail.com` | `User@123` | Customer with orders and reviews |
+| Customer | Rohan Mehta (Pune) | `rohan.mehta@gmail.com` | `User@123` | Customer with orders and reviews |
+| Customer | Pooja Verma (Bengaluru) | `pooja.verma@gmail.com` | `User@123` | Customer with orders, reviews and a meal plan |
+| Customer | Arjun Singh (Chandigarh) | `arjun.singh@gmail.com` | `User@123` | Customer with orders and reviews |
+
+After signing in, admins land on the admin dashboard and kitchen staff on the order queue. Logging out returns you to the sign-in page, so switching between accounts is quick. You can also create a new customer account with **Sign up**; first-time customers can use coupon **WELCOME50**.
+
+**Coupons to try:** `FLAT100` (₹100 off above ₹799), `HEALTHY20` (20% off above ₹599), `WELCOME50` (first order only), `MONSOON25` (expired, shows the error).
 
 ---
 
@@ -81,7 +82,7 @@ flowchart LR
 
 ## Demo walkthrough (for the presentation)
 
-Open the live site a minute early so it is awake. The whole flow takes about 5 minutes.
+Open the live site a minute early so it is awake. The whole flow takes about 5 minutes. All logins are in [Demo accounts](#demo-accounts).
 
 1. **Browse:** open **Meals**, pick a category, search "paneer", open a meal to show nutrition and reviews. Toggle light and dark mode.
 2. **Sign in as a customer:** `amit.sharma@gmail.com` / `User@123`. Add two meals to the cart.
@@ -147,12 +148,7 @@ Open the live site a minute early so it is awake. The whole flow takes about 5 m
 
 ---
 
-## Demo accounts
-
-These are created automatically whenever the site starts with an empty database.
-
-| Role | Email | Password |
-|------|-------|----------|
+-|-------|----------|
 | Admin | `admin@omnifoodindia.in` | `Admin@123` |
 | Kitchen staff | `staff@omnifoodindia.in` | `Staff@123` |
 | Customer | `amit.sharma@gmail.com` | `User@123` |
@@ -206,11 +202,11 @@ The website and the API run as **one** service, so there is only one link. **No 
 
 ### Step 1: Deploy on Render
 
-1. Click the **Deploy to Render** button at the top of this page and sign in (GitHub sign-in is easiest).
+1. Sign in at [render.com](https://render.com) (GitHub sign-in is easiest), then click **New** > **Blueprint** and choose this repository (or paste its GitHub link).
 2. Enter a Blueprint name (for example `omnifood-india`) and click **Deploy Blueprint**. There is nothing else to fill in.
 3. The first build takes about 5 minutes. When the log says `Listening on port ...`, open the `.onrender.com` link.
 
-Every push to `main` redeploys the site automatically.
+**Updating the live site:** if Render's GitHub app has access to the repository ([install it here](https://github.com/apps/render/installations/new), choose **Only select repositories** > `omnifood-india`), every push to `main` redeploys automatically. Otherwise open the service in Render and click **Manual Deploy** > **Deploy latest commit**.
 
 > **About the built-in database:** it starts fresh with the full demo data every time the service starts. The free Render plan sleeps after 15 minutes without visitors and takes about a minute to wake up, so changes made during a demo (new orders, sign-ups) are lost after that. Open the site a minute before a demo.
 
@@ -265,7 +261,6 @@ omnifood-india/
 ├── render.yaml             Render Blueprint (one-click deploy)
 ├── Dockerfile              container image for any other host
 ├── DEPLOYMENT.md           detailed hosting guide
-├── docs/screenshots/       images used in this README
 ├── backend/
 │   ├── scripts/            build step that downloads the built-in database
 │   └── src/
