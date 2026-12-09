@@ -14,20 +14,86 @@ A full-stack food delivery and meal subscription platform: a React website and a
 
 ## Contents
 
-1. [Team](#team)
-2. [Features](#features)
-3. [Tech stack](#tech-stack)
-4. [Demo accounts](#demo-accounts)
-5. [Run it on your computer](#run-it-on-your-computer)
-6. [Put it online (free)](#put-it-online-free)
-7. [Settings (environment variables)](#settings-environment-variables)
-8. [Project structure](#project-structure)
-9. [How the backend works](#how-the-backend-works)
-10. [API reference](#api-reference)
-11. [Tests](#tests)
-12. [Meals, plans and coupons](#meals-plans-and-coupons)
-13. [Troubleshooting](#troubleshooting)
-14. [Contact](#contact)
+1. [Screenshots](#screenshots)
+2. [Architecture](#architecture)
+3. [Demo walkthrough (for the presentation)](#demo-walkthrough-for-the-presentation)
+4. [Team](#team)
+5. [Features](#features)
+6. [Tech stack](#tech-stack)
+7. [Demo accounts](#demo-accounts)
+8. [Run it on your computer](#run-it-on-your-computer)
+9. [Put it online (free)](#put-it-online-free)
+10. [Settings (environment variables)](#settings-environment-variables)
+11. [Project structure](#project-structure)
+12. [How the backend works](#how-the-backend-works)
+13. [API reference](#api-reference)
+14. [Tests](#tests)
+15. [Meals, plans and coupons](#meals-plans-and-coupons)
+16. [Troubleshooting](#troubleshooting)
+17. [Contact](#contact)
+
+---
+
+## Screenshots
+
+| Home | Meals |
+|------|-------|
+| ![Home page](docs/screenshots/home.jpg) | ![Meals page with categories, search and filters](docs/screenshots/meals.jpg) |
+| **Meal details and reviews** | **Pricing plans** |
+| ![Meal details with nutrition and reviews](docs/screenshots/meal-detail.jpg) | ![Subscription plans](docs/screenshots/pricing.jpg) |
+| **Checkout (prices worked out by the server)** | **Order tracking timeline** |
+| ![Checkout with saved address, coupons and payment](docs/screenshots/checkout.jpg) | ![Order tracking with status timeline](docs/screenshots/order-tracking.jpg) |
+| **Customer dashboard** | **Admin dashboard** |
+| ![Customer dashboard with orders, meal plan, reviews, addresses and account](docs/screenshots/dashboard.jpg) | ![Admin dashboard with revenue, orders and best sellers](docs/screenshots/admin-dashboard.jpg) |
+| **Admin: managing orders** | **On a phone** |
+| ![Admin order management](docs/screenshots/admin-orders.jpg) | <img src="docs/screenshots/mobile-home.jpg" alt="Home page on a phone" width="48%"> <img src="docs/screenshots/mobile-meals.jpg" alt="Meals page on a phone" width="48%"> |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser<br/>(phone or computer)"] -->|HTTPS, one address| S
+
+    subgraph S["Render web service (Node.js)"]
+        direction TB
+        W["React website<br/>(built with Vite)"]
+        A["Express API<br/>/api/v1"]
+        M[("MongoDB<br/>built-in, or Atlas<br/>when MONGODB_URI is set")]
+        A --> M
+    end
+
+    A -.->|optional| R["Razorpay<br/>payments"]
+    A -.->|optional| E["SMTP<br/>emails"]
+```
+
+A request to `/api/...` goes to the API; every other address returns the React website, which then calls the API from the same address. Inside the API each request passes through:
+
+```mermaid
+flowchart LR
+    R[Route] --> V["Validator<br/>(Zod)"] --> C[Controller] --> S["Service<br/>(business rules)"] --> M["Model<br/>(Mongoose)"]
+    MW["Middleware: security headers, rate limits,<br/>login and role checks"] -.-> R
+    S -.->|errors| EH["Error handler<br/>(one JSON shape)"]
+```
+
+---
+
+## Demo walkthrough (for the presentation)
+
+Open the live site a minute early so it is awake. The whole flow takes about 5 minutes.
+
+1. **Browse:** open **Meals**, pick a category, search "paneer", open a meal to show nutrition and reviews. Toggle light and dark mode.
+2. **Sign in as a customer:** `amit.sharma@gmail.com` / `User@123`. Add two meals to the cart.
+3. **Checkout:** the saved address is selected. Type coupon **FLAT100** (orders above ₹799) and show the discount, 5% GST and delivery fee, all calculated by the server. Choose **Pay online** and complete the demo payment.
+4. **Track the order:** the order page shows the timeline (*placed*, *confirmed*). Note the notification bell.
+5. **Kitchen view:** log out, sign in as staff `staff@omnifoodindia.in` / `Staff@123`, open **Orders** and move the order to *preparing*, then *out for delivery*, then *delivered*. Trying to skip a step is refused.
+6. **Customer again:** the timeline is complete, and the meal can now be reviewed with stars.
+7. **Meal plan:** in the customer dashboard open **Meal plan**, skip a day or swap a meal.
+8. **Admin:** sign in as `admin@omnifoodindia.in` / `Admin@123`. Show the dashboard charts, add or edit a meal (with image upload), create a coupon, and look at users and subscriptions.
+9. **Behind the scenes:** show `/api/v1/health` on the live site, the [tests](#tests), and the [how the backend works](#how-the-backend-works) section.
+
+**Points worth mentioning:** prices can't be changed from the browser; refresh tokens rotate and a stolen one signs out every session; every input is validated; the same code runs on a phone and a computer from one link.
 
 ---
 
@@ -199,11 +265,13 @@ omnifood-india/
 ├── render.yaml             Render Blueprint (one-click deploy)
 ├── Dockerfile              container image for any other host
 ├── DEPLOYMENT.md           detailed hosting guide
+├── docs/screenshots/       images used in this README
 ├── backend/
+│   ├── scripts/            build step that downloads the built-in database
 │   └── src/
 │       ├── server.js       starts the server, connects the database, seeds if empty
 │       ├── app.js          middleware, routes, serves the built website
-│       ├── config/         environment checks, database connection, constants
+│       ├── config/         environment checks, database connection (Atlas or built-in), constants
 │       ├── routes/         URL → controller mapping
 │       ├── validators/     Zod schemas for every request body and query
 │       ├── controllers/    read the request, call a service, send the response
