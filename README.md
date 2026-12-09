@@ -6,7 +6,9 @@ A full-stack food delivery and meal subscription platform: a React website and a
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/suryanshsoni7597-cmd/omnifood-india)
 
-**Live demo:** see the website link in the **About** box at the top right of this page.
+**Live demo:** https://omnifood-india-4jbc.onrender.com
+
+> Hosted on Render's free plan: if nobody has visited for 15 minutes, the first visit takes about a minute while the site wakes up.
 
 ---
 
