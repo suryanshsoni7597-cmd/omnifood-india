@@ -45,14 +45,14 @@ export default function MealCard({ meal }) {
         </div>
         )}
         {(soldOut || lowStock) && (
-          <span className={`absolute bottom-3 left-3 pill backdrop-blur ${soldOut ? 'bg-red-500/90 text-white' : 'bg-surface/90 text-orange-400'}`}>{soldOut ? 'Sold out' : `Only ${meal.stock} left`}</span>
+          <span className={`absolute bottom-3 left-3 pill ${soldOut ? 'bg-red-500/90 text-white' : 'bg-surface/90 text-orange-400'}`}>{soldOut ? 'Sold out' : `Only ${meal.stock} left`}</span>
         )}
         <div className="absolute top-3 left-3 flex gap-1.5">
-          {meal.isVegan && <span className="pill bg-surface/90 text-brand-400 backdrop-blur"><Sprout size={11} /> Vegan</span>}
-          {meal.isGlutenFree && <span className="pill bg-surface/90 text-slate-300 backdrop-blur"><WheatOff size={11} /> GF</span>}
+          {meal.isVegan && <span className="pill bg-surface/90 text-brand-400"><Sprout size={11} /> Vegan</span>}
+          {meal.isGlutenFree && <span className="pill bg-surface/90 text-slate-300"><WheatOff size={11} /> GF</span>}
         </div>
         {meal.calories && (
-          <span className="absolute top-3 right-3 pill bg-surface/90 text-slate-300 backdrop-blur">
+          <span className="absolute top-3 right-3 pill bg-surface/90 text-slate-300">
             <Flame size={11} className="text-orange-400" /> {meal.calories} kcal
           </span>
         )}

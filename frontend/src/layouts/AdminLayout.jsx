@@ -27,7 +27,8 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const handleLogout = async () => { navigate('/', { replace: true }); await logout(); };
+  // Go to the sign-in page first, so the page being left never flashes a redirect.
+  const handleLogout = async () => { navigate('/login', { replace: true }); await logout(); };
 
   // On phones the sidebar slides in; close it after navigating or on Escape.
   useEffect(() => { setOpen(false); }, [location.pathname]);

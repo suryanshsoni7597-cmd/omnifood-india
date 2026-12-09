@@ -42,9 +42,9 @@ export default function AccountSettings() {
   };
   const signOutEverywhere = async () => {
     try { await api.post('/auth/logout-all'); } catch { /* ignore */ }
+    navigate('/login', { replace: true });
     await logout();
     toast.success('Signed out on all devices');
-    navigate('/login');
   };
 
   const Err = ({ f, name }) => f.formState.errors[name] ? <p className="text-red-400 text-xs mt-1">{f.formState.errors[name].message}</p> : null;

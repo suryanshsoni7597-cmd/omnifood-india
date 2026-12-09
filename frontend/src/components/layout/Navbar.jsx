@@ -36,7 +36,8 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const handleLogout = async () => { navigate('/', { replace: true }); await logout(); };
+  // Go to the sign-in page first, so the page being left never flashes a redirect.
+  const handleLogout = async () => { navigate('/login', { replace: true }); await logout(); };
 
   const navLinks = [
     { to: '/meals', label: 'Meals' },

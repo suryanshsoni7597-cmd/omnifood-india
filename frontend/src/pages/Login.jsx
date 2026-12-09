@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { Logo } from '../components/layout/Navbar';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
@@ -73,10 +73,6 @@ export default function Login() {
               {isLoading ? 'Signing in' : <>Sign in <ArrowRight size={16} /></>}
             </button>
           </form>
-          <div className="mt-4 p-3 bg-brand-500/8 border border-brand-500/20 rounded-xl text-xs text-slate-400 flex items-center justify-center gap-2">
-            <ShieldCheck size={14} className="text-brand-400 flex-shrink-0" />
-            <span><strong className="text-slate-300">Demo admin:</strong> admin@omnifoodindia.in / Admin@123</span>
-          </div>
         </div>
         <p className="text-center text-sm text-slate-500 mt-6">
           Don't have an account?{' '}

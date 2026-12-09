@@ -1,25 +1,26 @@
-import { useEffect, Suspense } from 'react';
+import { useEffect, useLayoutEffect, Suspense } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
-import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
+import { motion, MotionConfig } from 'framer-motion';
 
-const ease = [0.22, 1, 0.36, 1];
-
-// Fades and lifts each route in, and fades the old one out, keyed on the path.
+// Shows the new page straight away with a short fade. The old page is not kept on
+// screen to animate out, so a click never waits for an exit animation.
 export default function AnimatedOutlet() {
   const location = useLocation();
   const outlet = useOutlet();
 
+  // New page starts at the top (anchor links such as /#how scroll themselves).
+  useLayoutEffect(() => {
+    if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname, location.hash]);
+
   return (
     <MotionConfig reducedMotion="user">
-      <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo({ top: 0, behavior: 'instant' })}>
-        <motion.div
-          key={location.pathname}
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease } }}
-          exit={{ opacity: 0, y: -8, transition: { duration: 0.2, ease: 'easeIn' } }}>
-          <Suspense fallback={<div className="min-h-screen" />}>{outlet}</Suspense>
-        </motion.div>
-      </AnimatePresence>
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: { duration: 0.18, ease: 'easeOut' } }}>
+        <Suspense fallback={<div className="min-h-screen" />}>{outlet}</Suspense>
+      </motion.div>
     </MotionConfig>
   );
 }
@@ -29,7 +30,7 @@ export function useHashScroll() {
   const { hash, pathname } = useLocation();
   useEffect(() => {
     if (!hash) return;
-    const t = setTimeout(() => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' }), 300);
+    const t = setTimeout(() => document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth' }), 80);
     return () => clearTimeout(t);
   }, [hash, pathname]);
 }

@@ -58,9 +58,12 @@ const ManageCoupons = lazy(loaders.ManageCoupons);
 
 // Warm the page chunks once the browser is idle so route changes animate without a loading gap.
 if (typeof window !== 'undefined') {
-  const warm = () => Object.entries(loaders)
-    .filter(([name]) => !name.startsWith('Admin') && !name.startsWith('Manage'))
-    .forEach(([, load]) => load().catch(() => {}));
+  const warm = () => {
+    const staff = useAuthStore.getState().isStaff?.();
+    Object.entries(loaders)
+      .filter(([name]) => staff || (!name.startsWith('Admin') && !name.startsWith('Manage')))
+      .forEach(([, load]) => load().catch(() => {}));
+  };
   (window.requestIdleCallback || ((cb) => setTimeout(cb, 1500)))(warm);
 }
 

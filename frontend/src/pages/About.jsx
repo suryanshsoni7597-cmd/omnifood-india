@@ -36,7 +36,7 @@ export default function About() {
       {/* Hero */}
       <section className="pt-32 pb-20 px-6 md:px-12 text-center relative overflow-hidden">
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute w-[500px] h-[500px] rounded-full bg-brand-500/12 top-0 left-1/2 -translate-x-1/2 blur-[100px]" />
+          <div className="absolute w-[500px] h-[500px] rounded-full top-0 left-1/2 -translate-x-1/2 bg-[radial-gradient(circle,rgb(34_197_94/0.14),transparent_65%)]" />
         </div>
         <div className="relative z-10 max-w-4xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>

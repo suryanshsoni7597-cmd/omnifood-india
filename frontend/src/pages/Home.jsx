@@ -92,7 +92,7 @@ export default function Home() {
       {/* HERO */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-dots [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_70%)] pointer-events-none" />
-        <div className="absolute -top-40 -right-40 w-[560px] h-[560px] rounded-full bg-brand-500/20 blur-[110px] pointer-events-none" />
+        <div className="absolute -top-40 -right-40 w-[560px] h-[560px] rounded-full pointer-events-none bg-[radial-gradient(circle,rgb(34_197_94/0.22),transparent_65%)]" />
         <div className="relative max-w-6xl mx-auto px-6 md:px-8 pt-36 pb-16 grid lg:grid-cols-[1.05fr_1fr] gap-12 items-center">
           <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease }}>
             <span className="inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 pl-1.5 pr-4 py-1.5 text-xs font-medium text-brand-400 mb-7">
@@ -139,7 +139,7 @@ export default function Home() {
             </div>
             {HERO_MEALS.map((m, i) => (
               <button key={m.name} onClick={() => quickAdd(m)}
-                className={`absolute ${ORBIT[i]} ${i % 2 ? 'animate-float-slow' : 'animate-float'} flex items-center gap-2.5 rounded-2xl border bg-surface/90 backdrop-blur pl-2 pr-3 py-2 text-left shadow-[0_14px_30px_-14px_rgba(0,0,0,0.5)] hover:border-brand-500/60 transition-colors duration-300 group`}>
+                className={`absolute ${ORBIT[i]} ${i % 2 ? 'animate-float-slow' : 'animate-float'} flex items-center gap-2.5 rounded-2xl border bg-surface/95 will-change-transform pl-2 pr-3 py-2 text-left shadow-[0_14px_30px_-14px_rgba(0,0,0,0.5)] hover:border-brand-500/60 transition-colors duration-300 group`}>
                 <span className="w-10 h-10 rounded-xl bg-brand-500/15 text-brand-400 flex items-center justify-center"><MealIcon meal={m} size={20} /></span>
                 <span>
                   <span className="block text-xs font-semibold text-ink leading-tight">{m.name}</span>
