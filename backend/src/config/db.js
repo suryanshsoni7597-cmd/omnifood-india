@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const env = require('./env');
 const logger = require('../utils/logger');
+const embedded = require('./embeddedMongo');
 
 mongoose.set('strictQuery', true);
 
@@ -54,6 +55,13 @@ const explain = (err) => {
 const ATTEMPTS = 3;
 
 const connectDB = async () => {
+  if (env.embeddedDB) {
+    logger.warn('No MONGODB_URI set: starting the built-in database. Demo data is loaded on start and changes are lost when the server restarts. Set MONGODB_URI (for example MongoDB Atlas) to keep data.');
+    const conn = await mongoose.connect(await embedded.start());
+    logger.info(`Built-in MongoDB ready: ${conn.connection.name}`);
+    return conn;
+  }
+
   const uri = env.MONGODB_URI.trim();
   const problems = checkUri(uri);
   if (problems.length) {
@@ -78,7 +86,10 @@ const connectDB = async () => {
   }
 };
 
-const disconnectDB = () => mongoose.connection.close();
+const disconnectDB = async () => {
+  await mongoose.connection.close();
+  if (env.embeddedDB) await embedded.stop();
+};
 
 module.exports = connectDB;
 module.exports.disconnectDB = disconnectDB;

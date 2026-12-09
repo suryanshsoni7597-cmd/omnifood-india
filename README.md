@@ -70,18 +70,18 @@ A full-stack food delivery and meal subscription platform: a React website and a
 |------|------------|
 | Website | React 18, Vite, Tailwind CSS, Framer Motion, Zustand, React Router |
 | API | Node.js, Express 4, Zod validation |
-| Database | MongoDB with Mongoose 8 (images are stored in MongoDB too) |
+| Database | MongoDB with Mongoose 8 (images stored in MongoDB too); built-in MongoDB when no database link is set |
 | Login | JWT access tokens (15 min) + rotating refresh tokens in an httpOnly cookie |
 | Payments | Razorpay, with a demo mode for testing |
 | Security | Helmet (CSP), rate limits, NoSQL-injection filtering, bcrypt passwords |
 | Tests | Jest + Supertest with an in-memory MongoDB |
-| Hosting | Render (one service), MongoDB Atlas; Dockerfile for any other host |
+| Hosting | Render (one service, no database account needed); optional MongoDB Atlas; Dockerfile |
 
 ---
 
 ## Demo accounts
 
-These are created automatically the first time the site starts with an empty database.
+These are created automatically whenever the site starts with an empty database.
 
 | Role | Email | Password |
 |------|-------|----------|
@@ -95,7 +95,7 @@ Try a full order: add meals to the cart, use coupon **FLAT100** at checkout (ord
 
 ## Run it on your computer
 
-**You need:** [Node.js 20](https://nodejs.org) and either a local MongoDB or a free [MongoDB Atlas](https://www.mongodb.com/atlas) database.
+**You need:** [Node.js 20](https://nodejs.org). A database is optional: without `MONGODB_URI` the server starts a built-in one with the demo data.
 
 ```bash
 git clone https://github.com/suryanshsoni7597-cmd/omnifood-india.git
@@ -107,9 +107,9 @@ cd omnifood-india
 ```bash
 cd backend
 cp .env.example .env      # on Windows: copy .env.example .env
-# open .env and set MONGODB_URI (and a long random JWT_SECRET)
+# optional: set MONGODB_URI in .env to use your own database
 npm install
-npm run seed              # loads the demo accounts, meals, orders, reviews, coupons
+npm run seed              # only with your own MONGODB_URI: loads the demo data
 npm run dev
 ```
 
@@ -134,9 +134,23 @@ npm start                 # site + API together on http://localhost:5000
 
 ## Put it online (free)
 
-The website and the API run as **one** service, so there is only one link and nothing to connect between them.
+The website and the API run as **one** service, so there is only one link. **No database account is needed:** when no database link is set, the server runs its own built-in MongoDB and loads the demo data automatically.
 
-### Step 1: Database (MongoDB Atlas)
+### Step 1: Deploy on Render
+
+1. Click the **Deploy to Render** button at the top of this page and sign in (GitHub sign-in is easiest).
+2. Enter a Blueprint name (for example `omnifood-india`) and click **Deploy Blueprint**. There is nothing else to fill in.
+3. The first build takes about 5 minutes. When the log says `Listening on port ...`, open the `.onrender.com` link.
+
+Every push to `main` redeploys the site automatically.
+
+> **About the built-in database:** it starts fresh with the full demo data every time the service starts. The free Render plan sleeps after 15 minutes without visitors and takes about a minute to wake up, so changes made during a demo (new orders, sign-ups) are lost after that. Open the site a minute before a demo.
+
+### Step 2: Show the link on GitHub
+
+On this repository's page, click the gear next to **About**, paste the `.onrender.com` link into **Website**, and save.
+
+### Optional: keep data permanently (MongoDB Atlas)
 
 1. Sign up at [mongodb.com/atlas](https://www.mongodb.com/atlas) and create a free **M0** cluster (region: Mumbai).
 2. **Database Access** > Add user. Use a password with **letters and numbers only**.
@@ -147,19 +161,7 @@ The website and the API run as **one** service, so there is only one link and no
 mongodb+srv://omnifood:YourPass123@cluster0.xxxxx.mongodb.net/omnifood_india?retryWrites=true&w=majority
 ```
 
-### Step 2: Hosting (Render)
-
-1. Click the **Deploy to Render** button at the top of this page and sign in with GitHub.
-2. Render reads `render.yaml` and sets everything up. Paste the connection string into **MONGODB_URI**. Leave the Razorpay fields empty to use demo payments.
-3. Click **Apply**. The first build takes about 5 minutes. When the log says `Listening on port ...`, open the `.onrender.com` link.
-
-The demo data loads by itself on the first start. Every push to `main` redeploys the site automatically.
-
-> The free Render plan sleeps after 15 minutes without visitors; the next visit takes about a minute to wake it. Open the site a minute before a demo.
-
-### Step 3: Show the link on GitHub
-
-On this repository's page, click the gear next to **About**, paste the `.onrender.com` link into **Website**, and save.
+5. In Render, open the service > **Environment** > add `MONGODB_URI` with that link > **Save, rebuild and deploy**. The demo data is loaded into Atlas once, and from then on data is kept.
 
 More detail, Docker and other hosts: [DEPLOYMENT.md](DEPLOYMENT.md)
 
@@ -167,11 +169,11 @@ More detail, Docker and other hosts: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## Settings (environment variables)
 
-Only the first two are required. On Render, `render.yaml` fills in the rest.
+Only `JWT_SECRET` is required, and Render generates it. Everything else is optional.
 
 | Name | Required | What it does |
 |------|----------|--------------|
-| `MONGODB_URI` | Yes | Database connection string |
+| `MONGODB_URI` | | Database connection string. Leave empty to use the built-in database (demo data, resets on restart) |
 | `JWT_SECRET` | Yes | Long random text used to sign logins (Render generates it) |
 | `NODE_ENV` | | `development`, `test` or `production` |
 | `PORT` | | Port to listen on (hosts set this) |
@@ -313,10 +315,11 @@ npm test
 
 | Problem | Fix |
 |---------|-----|
-| Render log shows `MONGODB_URI problem:` or `Likely fix:` | Follow the message. Usually: allow `0.0.0.0/0` in Atlas Network Access, replace `<db_password>`, or use a password without `@ # / :` |
+| (Only with Atlas) Render log shows `MONGODB_URI problem:` or `Likely fix:` | Follow the message. Usually: allow `0.0.0.0/0` in Atlas Network Access, replace `<db_password>`, or use a password without `@ # / :` |
 | `Atlas rejected the username or password` | Use the **database user's** password (Database Access), not your Atlas login |
 | Site takes a minute to open | Free Render plan was asleep; it wakes on the first visit |
 | Logged out after refresh, or login fails on the live site | Website and API must be on the same Render service (use the Blueprint), not split across Render and Vercel |
+| Orders or accounts disappeared | Expected with the built-in database: it resets when the free service sleeps or redeploys. Add `MONGODB_URI` (Atlas) to keep data |
 | `npm run build` fails locally | Use Node.js 20 and run it from the project root |
 | Port 5000 already in use | Stop the other program or set `PORT=5050` in `backend/.env` |
 | Payment button does nothing | Without Razorpay keys, choose the demo payment; with keys, check they are test keys for testing |

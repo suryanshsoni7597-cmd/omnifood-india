@@ -1,5 +1,10 @@
 # One-click deploy on Render (Blueprint). The single web service builds the React app
 # and serves it together with the API, so everything lives on one address.
+#
+# No database account is needed: without MONGODB_URI the server runs a built-in
+# MongoDB and loads the demo data on every start (changes are lost on restart).
+# To keep data, add MONGODB_URI (for example a free MongoDB Atlas link) under
+# Environment in the Render dashboard. Razorpay keys can be added there too.
 services:
   - type: web
     name: omnifood-india
@@ -14,15 +19,7 @@ services:
         value: production
       - key: NODE_VERSION
         value: 20
-      - key: MONGODB_URI
-        sync: false # paste your MongoDB Atlas connection string
       - key: JWT_SECRET
         generateValue: true
       - key: SEED_IF_EMPTY
         value: "true"
-      - key: RAZORPAY_KEY_ID
-        sync: false
-      - key: RAZORPAY_KEY_SECRET
-        sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false

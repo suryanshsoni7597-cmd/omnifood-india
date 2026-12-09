@@ -218,6 +218,10 @@ module.exports = { seedData };
 
 // Run directly: npm run seed
 if (require.main === module) {
+  if (env.embeddedDB) {
+    console.log('No MONGODB_URI set: the built-in database loads this demo data by itself when the server starts. Nothing to do.');
+    process.exit(0);
+  }
   mongoose.connect(env.MONGODB_URI)
     .then(() => { console.log('Connected to MongoDB'); return seedData(); })
     .then(() => mongoose.disconnect())

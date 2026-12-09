@@ -6,7 +6,8 @@ const { z } = require('zod');
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+  // Leave empty to run a built-in database inside the server (demo data, resets on restart).
+  MONGODB_URI: z.string().trim().default(''),
 
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
@@ -47,6 +48,7 @@ if (!parsed.success) {
 const env = parsed.data;
 env.isProd = env.NODE_ENV === 'production';
 env.isTest = env.NODE_ENV === 'test';
+env.embeddedDB = !env.MONGODB_URI;
 env.SITE_URL = env.FRONTEND_URL.split(',')[0].trim().replace(/\/$/, '');
 env.razorpayEnabled = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 env.emailEnabled = Boolean(env.SMTP_HOST && env.SMTP_USER);

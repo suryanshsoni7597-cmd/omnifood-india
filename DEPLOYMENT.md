@@ -2,14 +2,16 @@
 
 The app runs as **one Node service**: the Express server builds and serves the React site and the API from the same address. That keeps the login cookie first-party in every browser (including Safari and Chrome with third-party cookies blocked) and means there is only one thing to deploy.
 
-You need two things:
+**Quickest way (no database account):** click **Deploy to Render** in the README, enter a Blueprint name and click **Deploy Blueprint**. Without `MONGODB_URI` the server runs a built-in MongoDB and loads the demo data on every start. Changes are lost when the service restarts or sleeps, which is fine for demos.
 
-1. **A MongoDB database** that is reachable from the internet. MongoDB Atlas has a free tier.
-2. **A Node host.** Render's free tier works with the included `render.yaml`. Any Docker host works with the included `Dockerfile`.
+**To keep data permanently** you need:
+
+1. **A MongoDB database** that is reachable from the internet. MongoDB Atlas has a free tier (Step 1 below); add its link as `MONGODB_URI` in Render > Environment.
+2. **A Node host.** Render's free tier works with the included `render.yaml`. The `Dockerfile` needs `MONGODB_URI`, because its small Alpine image cannot run the built-in database.
 
 ---
 
-## Step 1: Create the database (MongoDB Atlas, free)
+## Step 1: Create the database (MongoDB Atlas, free, optional)
 
 1. Sign up at https://www.mongodb.com/cloud/atlas and create a free **M0** cluster (pick the Mumbai region for India).
 2. **Database Access:** add a database user with a password.

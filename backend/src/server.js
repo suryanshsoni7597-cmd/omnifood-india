@@ -9,7 +9,7 @@ let server;
 const start = async () => {
   try {
     await connectDB();
-    if (env.SEED_IF_EMPTY) {
+    if (env.SEED_IF_EMPTY || env.embeddedDB) {
       const { User } = require('./models');
       if ((await User.estimatedDocumentCount()) === 0) {
         logger.info('Database is empty, loading demo data');
